@@ -48,12 +48,29 @@ async function connect(config,signal){
   if(!/^\d{1,20}$/.test(id)||seen.has(id))continue;
   seen.add(id);
   const group=groupNames.get(String(item.category_id))||"بدون تصنيف";
-  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group});
+  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,poster:artwork(item.stream_icon,base,config.allowHttp)});
   if(items.length>=15000)break;
  }
  return {base:base.href,format,items};
 }
 const idOf=v=>/^\d{1,20}$/.test(String(v))?String(v):null;
+const tidy=(v,max)=>(typeof v==="string"||typeof v==="number")&&!/^(?:n\/?a|null|undefined)$/i.test(String(v).trim())?String(v).trim().slice(0,max):"";
+function artwork(v,base,allowHttp){
+ if(typeof v!=="string"||!v.trim()||v.length>1700)return "";
+ try{const u=new URL(v,base);return (!u.username&&!u.password&&(u.protocol==="https:"||(allowHttp&&u.protocol==="http:")))?u.href:""}catch{return ""}
+}
+function presentation(x,base,allowHttp){
+ const back=Array.isArray(x.backdrop_path)?x.backdrop_path[0]:x.backdrop_path;
+ return {poster:[x.cover,x.stream_icon,x.movie_image,x.cover_big].map(v=>artwork(v,base,allowHttp)).find(Boolean)||"",backdrop:artwork(back,base,allowHttp),
+  plot:tidy(x.plot||x.description||x.overview,750),year:tidy(x.year||x.releaseDate||x.release_date||x.releasedate,35).match(/\b(?:18|19|20|21)\d{2}\b/)?.[0]||"",
+  genre:tidy(x.genre,85),rating:tidy(x.rating_5based?"★ "+x.rating_5based+" / 5":x.rating&&x.rating!=="0"?"★ "+x.rating+" / 10":"",27),duration:tidy(x.duration,32),director:tidy(x.director,100),cast:tidy(x.cast||x.actors,420)};
+}
+async function details(config,item,signal){
+ const base=serverURL(config.server,config.allowHttp),movie=item.kind==="movie";
+ if((!movie&&item.kind!=="series")||!idOf(item.id))return {};
+ const data=await readJSON(endpoint(base,config.user,config.pass,movie?"get_vod_info":"get_series_info",movie?{vod_id:item.id}:{series_id:item.id}),signal);
+ return presentation(data?.info||{},base,config.allowHttp);
+}
 const extension=v=>String(v||"mp4").toLowerCase().replace(/^\./,"");
 async function library(config,section,signal){
  const base=serverURL(config.server,config.allowHttp),{user,pass}=config;
@@ -69,8 +86,8 @@ async function library(config,section,signal){
  for(const x of items){
   const id=idOf(movies?x?.stream_id:x?.series_id);
   if(!id||seen.has(id))continue;seen.add(id);
-  out.push({id,kind:movies?"movie":"series",ext:movies?extension(x.container_extension):"",name:String(x.name||x.title||"عنوان "+id).slice(0,130),group:names.get(String(x.category_id))||"بدون تصنيف"});
-  if(out.length>=15000)break;
+  out.push({id,kind:movies?"movie":"series",ext:movies?extension(x.container_extension):"",name:String(x.name||x.title||"عنوان "+id).slice(0,130),group:names.get(String(x.category_id))||"بدون تصنيف",...presentation(x,base,config.allowHttp)});
+  if(out.length>=100000)break;
  }
  return out;
 }
@@ -87,12 +104,12 @@ async function episodes(config,series,signal){
    const id=idOf(x?.id??x?.stream_id);
    if(!id||seen.has(id))continue;seen.add(id);
    const s=Math.max(0,Number(x.season??season)||0),n=Math.max(0,Number(x.episode_num)||0);
-   out.push({id,kind:"episode",ext:extension(x.container_extension),name:String(x.title||("الحلقة "+(n||out.length+1))).slice(0,130),group:s?"الموسم "+s:"الحلقات",season:s,episode:n});
+   out.push({id,kind:"episode",ext:extension(x.container_extension),name:String(x.title||("الحلقة "+(n||out.length+1))).slice(0,130),group:s?"الموسم "+s:"الحلقات",season:s,episode:n,...presentation(x.info||{},base,config.allowHttp)});
    if(out.length>=4000)break;
   }
   if(out.length>=4000)break;
  }
  return out.sort((a,b)=>a.season-b.season||a.episode-b.episode);
 }
-window.MawjaProvider={serverURL,streamURL,connect,library,episodes};
+window.MawjaProvider={serverURL,streamURL,connect,library,episodes,details};
 })();
