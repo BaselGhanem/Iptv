@@ -8,8 +8,11 @@
 <title>Basel Flix | IPTV</title>
 <link rel="icon" type="image/png" sizes="80x80" href="basel-flix-icon.png">
 <script src="desktop-entry.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="basel-flix-mobile-192.png">
+<meta name="theme-color" content="#15131e">
 <link rel="stylesheet" href="style.css">
-<script defer src="provider.js"></script><script defer src="app.js"></script>
+<script defer src="provider.js"></script><script defer src="app.js"></script><script defer src="mobile-install.js"></script>
 </head>
 <body>
  <div class="flix-intro" id="flix-intro" aria-hidden="true">
@@ -26,7 +29,9 @@
 </header>
 <p id="route-status" role="status" hidden></p>
 <section id="home-screen" class="home-screen" aria-labelledby="home-title">
- <div class="home-copy"><h1 id="home-title">شو بدك <em>تحضر؟</em></h1><p>اختار قسم بالريموت وابدأ المشاهدة.</p></div>
+ <div class="home-copy"><h1 id="home-title">شو بدك <em>تحضر؟</em></h1><p id="home-description">اختار قسم بالريموت وابدأ المشاهدة.</p>
+ <button id="mobile-install" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10m-4-4 4 4 4-4M4 16v4h16v-4"/></svg>تثبيت التطبيق</button>
+ </div>
  <div class="home-cards" id="home-cards" aria-label="أقسام الاشتراك">
   <div id="home-glow" aria-hidden="true"></div>
   <button class="home-tile tile-live" type="button" data-pick="live"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="13" width="50" height="36" rx="8"/><path d="m26 23 14 8-14 8zM21 55h22"/></svg><small>مباشر</small><strong>البث المباشر</strong><span>تصفّح القنوات والتصنيفات</span></button>
@@ -61,6 +66,7 @@
   <div class="screen"><video id="video" hidden preload="none" playsinline aria-label="مشغّل القناة"></video>
    <button id="video-surface" type="button" aria-label="الفيديو: اضغط موافق لملء الشاشة" hidden><span>موافق <b>ملء الشاشة</b></span></button>
    <button id="wide" type="button" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-11-5v5h5"/></svg><span>ملء الشاشة</span></button>
+   <button id="mobile-exit-theater" type="button" aria-label="رجوع من ملء الشاشة" title="رجوع" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
    <div id="stage" class="stage"><div aria-hidden="true" class="wave">◈</div><p class="eyebrow">بث التلفزيون</p><h2 id="stage-title">قنواتك في مكان واحد</h2><p id="stage-note">أضف اشتراكك من المزوّد لعرض القنوات.</p></div>
   </div>
   <div class="transport" id="transport">
@@ -85,6 +91,10 @@
  <p id="resume-feedback" role="status" hidden></p>
  <div id="resume-items"></div>
 </section>
+<dialog id="mobile-install-help" aria-labelledby="install-help-title">
+ <header class="modal-head"><h2 id="install-help-title">تثبيت Basel Flix</h2><button id="install-help-close" type="button">إغلاق</button></header>
+ <p id="install-help-text"></p>
+</dialog>
 <dialog id="category-dialog" aria-labelledby="category-title">
  <header class="drawer-head"><div><p class="eyebrow">مكتبة Basel Flix</p><h2 id="category-title">التصنيفات</h2></div><button id="category-close" type="button" aria-label="إغلاق التصنيفات">×</button></header>
  <input id="category-query" type="search" placeholder="ابحث في التصنيفات" aria-label="ابحث في التصنيفات" autocomplete="off">
@@ -125,7 +135,7 @@
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.23"</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.24"</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>

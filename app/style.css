@@ -499,3 +499,77 @@ body .being-ordered,body .being-ordered .resume-card{outline:2px solid #ff879a!i
 #desktop-pip svg{display:block;width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
 #desktop-pip[aria-pressed="true"]{color:#ffbac5;border-color:#f28ba4}
 body.desktop-flix #desktop-pip:not([hidden]){display:inline-grid;place-items:center}
+
+/* The four colored actions describe physical LG remote buttons, not PC input. */
+body.desktop-flix{grid-template-rows:auto minmax(0,1fr)}
+body.desktop-flix .foot{display:none}
+
+/* Phone layout uses touch-sized rows and a single bottom navigation bar. */
+body.mobile-flix{--u:14px;--mobile-nav:68px;height:100vh;height:100dvh;grid-template-rows:auto minmax(0,1fr);gap:10px;padding:12px 14px calc(var(--mobile-nav) + env(safe-area-inset-bottom,0px));background:radial-gradient(ellipse at 100% 0,#302032,transparent 55%),#110e18}
+body.mobile-flix .foot,body.mobile-flix #home-glow{display:none}
+body.mobile-flix #cinema-bg::before{animation:none;background:#110e18}
+body.mobile-flix .top{min-height:50px;gap:9px;padding-bottom:10px}
+body.mobile-flix .top .flix-mark{width:40px}
+body.mobile-flix .top .flix-wordmark{font-size:23px;letter-spacing:-.055em}
+body.mobile-flix .top .brand-credit{font-size:8px;margin-top:2px;padding:.15em .33em;gap:.24em}
+body.mobile-flix .top #internet-clock{position:static;transform:none;margin:0;font-size:17px;white-space:nowrap}
+body.mobile-flix .top nav{position:fixed;inset-inline:9px;bottom:max(8px,env(safe-area-inset-bottom,0px));z-index:9;display:flex;justify-content:space-around;gap:1px;padding:3px 2px;border:1px solid #594258;border-radius:16px;background:#1e1726;box-shadow:0 5px 24px #09070a88}
+body.mobile-flix .top nav button:not([hidden]){flex:1;min-width:0;max-width:58px;min-height:43px;gap:2px;align-content:center;padding:2px!important;color:#f1e1eb}
+body.mobile-flix .top nav button::after,body.mobile-flix .top nav button:focus::after{content:attr(data-tip);position:static;transform:none;max-width:100%;padding:0;background:none;overflow:hidden;text-overflow:ellipsis;font-size:.67em;color:#e1cbd9}
+body.mobile-flix .top nav #updates svg,body.mobile-flix .top nav button svg{height:17px;width:17px}
+body.mobile-flix #update-badge{top:0;right:4px}
+body.mobile-flix .home-screen{align-self:stretch;align-content:start;grid-template-rows:auto auto;gap:15px;padding:10px 1px 4px;overflow:auto}
+body.mobile-flix .home-copy h1{font-size:clamp(27px,8.4vw,39px);margin:0 0 6px}
+body.mobile-flix .home-copy p{font-size:14px;color:#d5c2d2;line-height:1.6}
+body.mobile-flix #mobile-install{display:inline-flex;align-items:center;gap:6px;margin-top:10px;min-height:37px;padding:4px 9px;border-radius:10px;border-color:#bf647c;background:#40243a;color:#ffe7ec;font-size:12px}
+#mobile-install svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.mobile-flix .home-cards{grid-template-columns:1fr;gap:8px}
+body.mobile-flix .home-tile{grid-template-columns:43px minmax(0,1fr) 13px;grid-template-rows:auto auto;align-content:center;align-items:center;gap:4px 10px;min-height:76px;padding:9px 10px;border-radius:13px;background:linear-gradient(105deg,var(--deep),var(--glow) 190%);box-shadow:none}
+body.mobile-flix .home-tile::before{display:none}
+body.mobile-flix .home-tile::after{content:"‹";position:static;inset:auto;grid-area:1/3/3/4;width:auto;height:auto;aspect-ratio:auto;z-index:auto;border:0;border-radius:0;outline:0;box-shadow:none;transform:none;color:var(--tone);font:700 22px Arial,sans-serif}
+body.mobile-flix .home-tile svg{position:static;grid-area:1/1/3/2;width:40px;height:40px;margin:0;padding:5px;opacity:1;border-radius:10px;background:#0c0a1164}
+body.mobile-flix .home-tile small{display:none}
+body.mobile-flix .home-tile strong{grid-area:1/2/2/3;font-size:18px;line-height:1.2}
+body.mobile-flix .home-tile span{grid-area:2/2/3/3;font-size:11.5px;line-height:1.3;white-space:normal}
+body.mobile-flix:not(.theater) #library-layout{height:100%;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(140px,32dvh) minmax(0,1fr);grid-template-areas:"player" "catalog";gap:8px}
+body.mobile-flix.live-shelf:not(.theater) #library-layout{grid-template-rows:minmax(140px,31dvh) auto minmax(0,1fr);grid-template-areas:"player" "groups" "catalog"}
+body.mobile-flix #catalog{grid-area:catalog}.mobile-flix .player,.mobile-flix #spotlight{grid-area:player}.mobile-flix #live-groups{grid-area:groups}
+body.mobile-flix #live-groups .live-groups-head{display:none}
+body.mobile-flix #live-group-options{display:flex;gap:4px;overflow:auto;padding:4px;align-items:center}
+body.mobile-flix .live-filter{white-space:nowrap;min-height:36px;flex:none;font-size:11px}
+body.mobile-flix .rail-top{padding:7px;gap:4px}
+body.mobile-flix .spot-copy{padding:9px}
+body.mobile-flix .spot-copy h2{font-size:18px}
+body.mobile-flix .spot-plot{-webkit-line-clamp:1}
+body.mobile-flix .spot-actions{margin-top:4px}
+body.mobile-flix .poster-layout .channels{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.mobile-flix.poster-layout .channel{--poster-h:clamp(90px,23vh,165px)}
+body.mobile-flix .stage .wave{font-size:26px}
+body.mobile-flix .stage h2{font-size:17px}
+body.mobile-flix #source-dialog[open]{width:calc(100vw - 23px);max-height:86vh;border-radius:17px}
+body.mobile-flix .sign-shell,body.mobile-flix .fields{grid-template-columns:1fr}
+body.mobile-flix .sign-art{display:none}
+body.mobile-flix #category-dialog[open]{width:min(94vw,440px)}
+#mobile-install-help p{margin-top:12px;line-height:1.9}
+
+body.mobile-flix #category-dialog[open]{inset:auto 0 0;width:100%;max-width:none;height:72dvh;max-height:85dvh;border-radius:20px 20px 0 0;padding:13px;animation:none}
+body.mobile-flix #settings-dialog[open],body.mobile-flix #update-dialog[open],body.mobile-flix #mobile-install-help[open]{width:calc(100vw - 23px);border-radius:17px;max-height:83dvh}
+body.mobile-flix .settings-actions{grid-template-columns:1fr}
+body.mobile-flix .settings-actions button{min-height:46px}
+body.mobile-flix .transport{padding:3px 6px}
+body.mobile-flix .now{padding:2px .35em;min-height:0}
+body.mobile-flix .now h2{font-size:13px}
+body.mobile-flix .controls button{min-width:37px;min-height:35px;padding:3px 6px}
+body.mobile-flix .controls button span{display:none}
+body.mobile-flix .seekbar{padding-inline:5px}
+body.mobile-flix #resume-shelf{padding:12px 10px calc(var(--mobile-nav) + env(safe-area-inset-bottom,0px))}
+body.mobile-flix .resume-page-head h2{font-size:20px}
+body.mobile-flix .resume-page-actions{gap:4px}
+body.mobile-flix .resume-page-actions button{font-size:11px}
+body.mobile-flix #resume-shelf #resume-items{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+body.mobile-flix .resume-art{height:clamp(115px,26dvh,201px)}
+#mobile-exit-theater{position:absolute;top:max(9px,env(safe-area-inset-top,0px));left:max(9px,env(safe-area-inset-left,0px));z-index:7;display:grid;place-items:center;min-width:42px;min-height:38px;background:#140f1bcf;color:white;border:1px solid #948098}
+#mobile-exit-theater svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.mobile-flix.theater .top nav{display:none}
+body.mobile-flix.theater .player .transport{bottom:max(7px,env(safe-area-inset-bottom,0px));left:max(6px,env(safe-area-inset-left,0px));right:max(6px,env(safe-area-inset-right,0px));padding:5px 9px}
+@media(max-height:470px) and (orientation:landscape){body.mobile-flix:not(.theater) #library-layout{grid-template-rows:minmax(95px,25dvh) minmax(0,1fr)}}
