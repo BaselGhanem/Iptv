@@ -126,7 +126,6 @@ h1,h2,.brand strong,.sign-art strong,.home-tile strong{font-family:Cairo,Almarai
 .home-tile small{font:800 clamp(9px,1.6vh,19px)/1 system-ui;letter-spacing:.18em;color:var(--tone)}
 .home-tile strong{font-size:clamp(22px,4.65vh,61px);line-height:1.2;color:#fff}
 .home-tile span{color:#bdd4d2;font-size:clamp(10px,1.85vh,22px);line-height:1.45}
-.home-credit{color:#9eb5b7;font-size:.74em;letter-spacing:.01em}
 .settings-actions{display:flex;gap:.7em;margin-top:.75em;flex-wrap:wrap}
 @media(max-width:1000px){.home-tile{padding-inline:clamp(9px,1.55vw,18px)}}
 
@@ -153,7 +152,6 @@ button:focus,input:focus,select:focus{outline-color:#b3fbe3}
 .tile-live{--glow:#167c6e;--deep:#112d3a}
 .tile-series{--glow:#435881;--deep:#1a223d}
 .tile-movies{--glow:#885d54;--deep:#302630}
-.home-credit{color:#94a6b4}
 .layout{gap:clamp(10px,1.6vw,30px)}
 .rail,.player{border-color:#2a3845;background:#111923}
 .rail-top{border-color:#25313b}
@@ -470,3 +468,10 @@ body.on-home .top nav #home,
 body:not(.on-home) .top nav #browse[aria-pressed="true"],
 body:not(.on-home) .top nav #movies[aria-pressed="true"],
 body:not(.on-home) .top nav #series[aria-pressed="true"]{display:none}
+
+.top .brand .brand-credit{display:inline-flex;align-items:center;gap:.38em;margin-top:.43em;padding:.24em .53em .26em;background:#31242d;border:1px solid #ab6a7657;border-radius:.46em;color:#f8e9e8;white-space:nowrap;font:400 clamp(9px,1.48vh,15px)/1.38 Almarai,Arial,sans-serif}
+.brand-credit .credit-role{color:#f1adb6;font-size:.88em}
+.brand-credit b{font-weight:800;color:#fff3ee}
+.brand-credit .credit-divider{width:.68em;height:1px;background:#cc788b;opacity:.8}
+.brand-credit .credit-alias{color:#e4c7cd;font-size:.87em}
+@media(max-width:680px){.top .brand .brand-credit{gap:.27em;padding-inline:.36em;font-size:clamp(8px,1.52vw,11px)}}
