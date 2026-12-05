@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.5";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.6";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -248,7 +248,7 @@ function paintSpot(item,loading=false){
  const info=spotInfo(item);
  by("spot-label").textContent=item?section==="episodes"?(seriesItem?.name||"المسلسل"):item.kind==="series"?"مسلسل":"فيلم":"مكتبة عرونة الأمورة";
  by("spot-title").textContent=item?.kind==="episode"?episodeLabel(item).title:channelName(item)||titles[section];
- const meta=[info.year,arabicScript(info.genre)||(item?.group?groupName(item.group):""),info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
+ const meta=[info.year,naturalGenre(info.genre)||(item?.group?groupName(item.group):""),info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
  by("spot-meta").textContent=meta;by("spot-meta").hidden=!meta;
  by("spot-plot").textContent=info.plot||(item?(loading?"جاري جلب النبذة…":"المزوّد ما أضاف نبذة لهذا العنوان."):"اختار عنوان من المكتبة لمعاينته.");
  by("spot-actions").hidden=!item;by("spot-more").hidden=!(info.plot||info.cast||info.director);
@@ -428,7 +428,7 @@ const exactGroups={
  "EDUCATIONA FOR CHILDREN":"تعليم الأطفال","EDUCATIONAL FOR CHILDREN":"تعليم الأطفال","EDUCATION FOR CHILDREN":"تعليم الأطفال",
  "MANAHIJ DIRASIA":"مناهج دراسية","MASRAHYAT ARABIC":"مسرحيات عربية","MAVEN FOOD":"مافن للطبخ",
  "AL SHARAWY":"الشعراوي","AL SHAARAWY":"الشعراوي","FAWAZEER RAMADEN":"فوازير رمضان","FAWAZEER RAMADAN":"فوازير رمضان",
- "INDIA CAMERA":"الكاميرا الهندية","QURAN KAREEM":"القرآن الكريم","BEIN SPORTS":"beIN الرياضية","NEWS":"الأخبار",
+ "INDIA CAMERA":"الكاميرا الهندية","QURAN KAREEM":"القرآن الكريم","BEIN SPORTS":"بي إن سبورت","NEWS":"الأخبار",
  "SAHARAT CLASSIC":"سهرات كلاسيكية","CLASSIC SAHARAT":"سهرات كلاسيكية",
  "RECENTLY ADDED":"المضافة حديثًا","ALL":"الكل","FAVORITES":"المفضلة","FAVOURITES":"المفضلة"
 };
@@ -457,31 +457,59 @@ const arabicTokens={
  RANMA:"رانما",COLLECTOR:"جامع",THE:"",AND:"و",DUB:"مدبلج",MULTISUB:"ترجمة متعددة"
 };
 const exactTitles={"MAGICAL EXPLORER":"المستكشف السحري","THE QUILLER MEMORANDUM":"مذكرة كويلر","KYOUFU COLLECTOR":"كيوفو كوليكتور"};
-const consonants={a:"ا",b:"ب",c:"ك",d:"د",e:"ي",f:"ف",g:"غ",h:"ه",i:"ي",j:"ج",k:"ك",l:"ل",m:"م",n:"ن",o:"و",p:"ب",q:"ق",r:"ر",s:"س",t:"ت",u:"و",v:"ف",w:"و",x:"كس",y:"ي",z:"ز"};
-const digraphs={sh:"ش",ch:"تش",kh:"خ",gh:"غ",th:"ث",ph:"ف",oo:"و",ee:"ي",ou:"و",ay:"اي",ck:"ك"};
+const qualityLabels={SD:"دقة عادية",HD:"دقة عالية",FHD:"دقة عالية كاملة",UHD:"دقة فائقة","4K":"دقة 4 كيه","8K":"دقة 8 كيه",HEVC:"ترميز عالي الكفاءة","720P":"720 بكسل","1080P":"1080 بكسل"};
+const naturalPhrases={
+ "ACTION & ADVENTURE":"أكشن ومغامرات","SCI-FI & FANTASY":"خيال علمي وفانتازيا","SCI FI":"خيال علمي",
+ "SCIENCE FICTION":"خيال علمي","REALITY TV":"تلفزيون الواقع","TALK SHOW":"برامج حوارية","KIDS & FAMILY":"للأطفال والعائلة",
+ "WAR & POLITICS":"حرب وسياسة","SPORTS NEWS":"أخبار الرياضة","TV MOVIE":"فيلم تلفزيوني",
+ "MUSIC":"موسيقى","THRILLER":"إثارة","MYSTERY":"غموض","CRIME":"جريمة","SOAP":"دراما يومية",
+ "DOCUMENTARY":"وثائقي","DRAMA":"دراما","COMEDY":"كوميديا","ANIMATION":"رسوم متحركة","ROMANCE":"رومانسي",
+ "HORROR":"رعب","ACTION":"أكشن","FAMILY":"عائلي"
+};
 function arabicScript(text){
- return String(text||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[A-Za-z]+/g,token=>{
+ return String(text||"").normalize("NFC").replace(/\b(?:APPLE TV|PRIME VIDEO|[48]K|[A-Z]+)\b/gi,token=>{
   const upper=token.toUpperCase();
-  if(Object.prototype.hasOwnProperty.call(arabicTokens,upper))return arabicTokens[upper];
-  if(Object.prototype.hasOwnProperty.call(groupWords,upper))return groupWords[upper];
-  const w=token.toLowerCase();let out="";
-  for(let i=0;i<w.length;i++){
-   const pair=w.slice(i,i+2);
-   if(digraphs[pair]){out+=digraphs[pair];i++}
-   else if(i===0&&/[aeiou]/.test(w[i]))out+={a:"أ",e:"إ",i:"إ",o:"أو",u:"أو"}[w[i]];
-   else if(!(w[i]==="e"&&i===w.length-1&&w.length>3))out+=consonants[w[i]]||"";
-  }
-  return out;
- }).replace(/\s{2,}/g," ").trim().normalize("NFC");
+  if(upper==="APPLE TV")return "آبل تي في";
+  if(upper==="PRIME VIDEO")return "برايم فيديو";
+  if(Object.prototype.hasOwnProperty.call(qualityLabels,upper))return qualityLabels[upper];
+  return Object.prototype.hasOwnProperty.call(arabicTokens,upper)?arabicTokens[upper]:token;
+ }).replace(/\s{2,}/g," ").trim();
+}
+function naturalGenre(value){
+ const full=String(value||"").trim();
+ if(Object.prototype.hasOwnProperty.call(naturalPhrases,full.toUpperCase()))return naturalPhrases[full.toUpperCase()];
+ return full.split(/\s*[,،|]\s*/).map(term=>Object.prototype.hasOwnProperty.call(naturalPhrases,term.toUpperCase())?naturalPhrases[term.toUpperCase()]:term).filter(Boolean).join("، ");
 }
 function arabicTitle(raw){
- const s=String(raw||"");return exactTitles[s.toUpperCase()]||arabicScript(s);
+ const s=String(raw||"").normalize("NFC").trim();
+ const match=s.match(/^(.*?)(\s*\(?(?:19|20)\d{2}\)?)?$/);
+ const key=(match?.[1]||s).trim().toUpperCase();
+ if(Object.prototype.hasOwnProperty.call(exactTitles,key))return exactTitles[key]+(match?.[2]?" "+match[2].trim():"");
+ if(/[\u0600-\u06ff]/.test(s))return s.replace(/\b(?:HD|FHD|SD|UHD|4K)\b/gi,v=>qualityLabels[v.toUpperCase()]);
+ return s;
 }
 function groupName(raw){
  if(!raw)return "الكل";
  if(groupLabels.has(raw))return groupLabels.get(raw);
- const upper=raw.trim().toUpperCase();
+ const upper=raw.trim().toUpperCase().replace(/\s+/g," ");
+ const flat=upper.replace(/[^A-Z0-9]+/g," ").trim();
  let text=Object.prototype.hasOwnProperty.call(exactGroups,upper)?exactGroups[upper]:"";
+ if(!text){
+  const networks=[
+   [/^(?:A D|AD|ABU DHABI|ABUDHABI) SPORTS(?: TV)?\b/,"أبوظبي الرياضية"],
+   [/^(?:ART|A R T)(?: TV)?$/,"شبكة راديو وتلفزيون العرب"],
+   [/^(?:AL )?FAJ(?:ER|R)(?: TV)?$/,"قنوات الفجر"],
+   [/^(?:AL ?)?MAJD(?: TV)?$/,"شبكة المجد"],
+   [/^(?:EX ?YU|EX YUGOSLAVIA)(?: TV)?$/,"قنوات يوغوسلافيا السابقة"],
+   [/^(?:ESPAN|ESPANA|ESPAÑA|SPAIN|SPANISH)(?: TV)?$/,"قنوات إسبانية"],
+   [/^(?:ESPAN|ESPANA|SPAIN|SPANISH) (?:PK|PACK|PACKAGE)(?: TV)?$/,"باقة القنوات الإسبانية"]
+  ];
+  const match=networks.find(([re])=>re.test(flat));
+  if(match){
+   const formats=[...new Set(flat.split(" ").map(x=>qualityLabels[x]).filter(Boolean))];
+   text=match[1]+(formats.length===1?" · "+formats[0]:"");
+  }
+ }
  if(!text){
   const ramadan=upper.match(/^RAMADAN\s+(ARABIC|EGYPT(?:IAN)?|PROGRAMS?(?:\s*(?:&|AND)\s*ANIME)?|SERIES|ANIME)\s+(20\d{2})$/);
   if(ramadan){
@@ -505,7 +533,7 @@ function groupName(raw){
   }
  }
  if(groupLabels.size>=1000)groupLabels.clear();
- const display=arabicScript(text||raw)||"تصنيف";groupLabels.set(raw,display);return display;
+ const display=(text?arabicScript(text):raw.trim())||"تصنيف";groupLabels.set(raw,display);return display;
 }
 const recentOrder=new WeakMap();
 let groupStats=new Map();
@@ -537,6 +565,15 @@ function newestCatalog(){
  return recentOrder.get(catalogue);
 }
 const localChannelNames=[
+ [/^maher (?:al ?)?(?:muaiqly|mua(i)?q(l|l)y|muayqili|moaiqly|muaqili|muaiqili)(?: tv)?$/,"ماهر المعيقلي"],
+ [/^yass?er (?:al ?)?(?:dosari|dosary|dawsari|dossari)(?: tv)?$/,"ياسر الدوسري"],
+ [/^sa[ae]?d (?:al ?)?(?:ghamdi|ghamdy)(?: tv)?$/,"سعد الغامدي"],
+ [/^ali (?:al ?)?(?:huthaifi|huthaify|hudhaify|hudhaifi|hozaifi|hozaify)(?: tv)?$/,"علي الحذيفي"],
+ [/^abd(?:ul|el|al|u)? ?rahman (?:al ?)?(?:sudais|soudais|sudays|sodais)(?: tv)?$/,"عبد الرحمن السديس"],
+ [/^m[iue]shar[iy](?: rash[ei]d)? (?:al ?)?(?:afasi|afasy|afasey)(?: tv)?$/,"مشاري راشد العفاسي"],
+ [/^m(?:o|u)ha(?:m)?m?[ae]d (?:al ?)?ghazal[iy](?: tv)?$/,"محمد الغزالي"],
+ [/^abd(?:ul|el)? ?bas(?:e|i)t(?: abd(?:ul|el)? ?samad)?$/,"عبد الباسط عبد الصمد"],
+ [/^(?:ad|abu dhabi|abudhabi) sports(?: (\d+))?$/,"أبوظبي الرياضية $1"],
  [/^(?:jordan tv|jordan television|jrtv|jordan)$/,"التلفزيون الأردني"],
  [/^(?:al )?yarmo(?:u|o)?k(?: tv)?$/,"اليرموك"],
  [/^(?:a one|a1|one)(?: tv)?$/,"وان الأردنية"],
@@ -571,12 +608,13 @@ function channelName(item){
  if(item.localName!==undefined)return item.localName;
  const original=item.name;
  if(/[\u0600-\u06ff]/.test(original)){item.localName=arabicTitle(original);return item.localName}
- const match=original.toLowerCase().replace(/[|:_-]+/g," ").replace(/\s+/g," ").trim();
+ const hasSubs=/\(\s*(?:eng(?:lish)?\s*(?:subs?|subtitles?))\s*\)/i.test(original);
+ const match=original.toLowerCase().replace(/\(\s*(?:eng(?:lish)?\s*(?:subs?|subtitles?))\s*\)/ig," ").replace(/[|:_-]+/g," ").replace(/\s+/g," ").trim();
  const tags=match.match(/(?:\s+(?:uhd|fhd|h\.?d|sd|4k|8k|hevc|720p|1080p))+$|^$/)?.[0]||"";
  const naked=tags?match.slice(0,-tags.length):match;
  for(const [pattern,label] of localChannelNames){
   for(const key of [naked,naked.replace(/^(?:(?:jo|jordan)\s+)+/,"")]){
-   if(pattern.test(key)){item.localName=key.replace(pattern,label)+(tags?" · "+arabicScript(tags.trim().toUpperCase()):"");return item.localName}
+   if(pattern.test(key)){item.localName=key.replace(pattern,label).trim()+(tags?" · "+tags.trim().toUpperCase().split(/\s+/).map(t=>qualityLabels[t.replace(/\./g,"")]||t).join(" / "):"")+(hasSubs?" · ترجمة إنجليزية":"");return item.localName}
   }
  }
  item.localName=arabicTitle(original);return item.localName;
