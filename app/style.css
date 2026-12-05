@@ -394,3 +394,8 @@ body.theater .live-groups{display:none}
 #catalog .resume-card{padding:.36em .48em .56em}
 #catalog .resume-card small{font-size:.59em}
 @media(max-width:1050px){#catalog #resume-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Keep routing feedback separate from the video and catalog layout. */
+#route-status{position:fixed;left:4vw;top:11vh;z-index:5;pointer-events:none;white-space:nowrap;border-radius:.45em;background:#152b36;color:#cee7e3;border:1px solid #41636a;padding:.42em .65em;font-size:.75em}
+.top nav button.route-target{color:#ffe2af}
+body.theater #route-status{position:fixed;top:5vh;left:15vw;visibility:visible}
