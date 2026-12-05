@@ -11,6 +11,10 @@ root = Path(__file__).resolve().parents[1]
 source = root / "app"
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
+# Desktop includes a specific local hls.js build and keeps it through UI updates.
+desktop_hls = Path(sys.argv[3]).read_text() if len(sys.argv) > 3 and sys.argv[2] == "--desktop" else ""
+edition = ' data-edition="desktop"' if desktop_hls else ""
+
 source_html = (source / "index.html").read_text()
 markup = re.search(r"<body>(.*)</body>", source_html, re.S).group(1)
 styles = (source / "style.css").read_text()
@@ -24,10 +28,10 @@ appinfo = json.loads((source / "appinfo.json").read_text())
 version = appinfo["version"]
 payload = {"schema": 1, "version": version, "markup": markup, "styles": styles, "code": code}
 wire = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-boot = "\n" + (root / "tools" / "bootstrap.js").read_text().replace("/*__BASE__*/", wire).replace("/*__APP__*/", "\n" + code + "\n") + "\n"
+boot = "\n" + (desktop_hls + "\n;\n" if desktop_hls else "") + (root / "tools" / "bootstrap.js").read_text().replace("/*__BASE__*/", wire).replace("/*__APP__*/", "\n" + code + "\n") + "\n"
 assert "</script" not in boot.lower()
 digest = base64.b64encode(hashlib.sha256(boot.encode()).digest()).decode()
-html = """<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
+html = """<!doctype html><html dir="rtl" lang="ar" """ + edition + """><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Basel Flix | IPTV</title>
 <meta name="referrer" content="no-referrer">
 <link rel="icon" type="image/png" sizes="80x80" href="basel-flix-icon.png">

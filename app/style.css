@@ -495,3 +495,7 @@ body .being-ordered,body .being-ordered .resume-card{outline:2px solid #ff879a!i
 .subscription-duration svg{color:#ff9aac;flex:none}
 .subscription-duration>div{display:flex;gap:.45em .76em;align-items:baseline;flex-wrap:wrap}
 .subscription-duration small,.subscription-duration span{color:#d7b9c1;font-size:.8em}
+
+#desktop-pip svg{display:block;width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round}
+#desktop-pip[aria-pressed="true"]{color:#ffbac5;border-color:#f28ba4}
+body.desktop-flix #desktop-pip:not([hidden]){display:inline-grid;place-items:center}

@@ -1,0 +1,17 @@
+:root{color-scheme:dark;background:#100c13;color:#fff5f2;font-family:Tahoma,Arial,sans-serif}
+*{box-sizing:border-box}
+body{min-height:100svh;margin:0;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 50% 10%,#37121f 0,transparent 47%),radial-gradient(ellipse at 50% 130%,#241626,transparent 63%),#100c13}
+main{position:relative;isolation:isolate;width:min(640px,100%);text-align:center;padding:clamp(24px,6vw,64px) clamp(20px,5vw,60px);border:1px solid #79465870;border-radius:29px;background:linear-gradient(165deg,#291923,#141019 68%);box-shadow:0 24px 80px #05040892;overflow:hidden}
+main:before{content:"";position:absolute;z-index:-1;top:0;left:15%;width:70%;height:1px;background:linear-gradient(90deg,transparent,#ff597c,transparent)}
+.brand-mark{display:block;width:104px;height:104px;margin:auto;border-radius:21px;box-shadow:0 15px 35px #09070990}
+.eyebrow{margin:24px 0 8px;color:#ffb2bd;font-size:.89rem}
+h1{font:900 clamp(45px,9.5vw,85px)/.92 Arial,sans-serif;letter-spacing:-.063em;margin:0}
+h1 span{color:#ff4467}
+.copy{max-width:35em;margin:23px auto 27px;color:#e6cbd4;font-size:1.02rem;line-height:1.9}
+.download{display:inline-flex;gap:.65em;align-items:center;justify-content:center;min-width:min(248px,100%);padding:15px 21px;background:#e52351;color:#fff;border:1px solid #ff6e85;border-radius:13px;text-decoration:none;font-size:1.03rem;font-weight:700;box-shadow:0 8px 35px #a7194b6b;transition:transform .16s ease,background .16s ease}
+.download:hover{background:#f13360;transform:translateY(-2px)}
+.download:focus-visible{outline:2px solid #ffe7ec;outline-offset:4px}
+.download svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.steps,.note{color:#d2b1bd;font-size:.78rem;margin:18px 0 0;line-height:1.7}
+.note{color:#a78292;margin-top:4px}
+@media(prefers-reduced-motion:reduce){.download{transition:none}}
