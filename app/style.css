@@ -201,7 +201,7 @@ button:focus,input:focus,select:focus{outline-color:#b3fbe3}
 #settings-dialog,#update-dialog{background:linear-gradient(145deg,#1a2c37,#121925);border-color:#3f555f}
 .settings-actions{display:grid;grid-template-columns:1fr 1fr;gap:.65em}
 .settings-actions button{text-align:right;display:grid;grid-template-columns:1.8em 1fr;grid-template-rows:auto auto;gap:.1em .5em;padding:.75em;background:#1d2b38;border-color:#3a4c59;white-space:normal}
-.settings-actions button span{grid-row:1/3;color:#abefd8;font-size:1.45em;align-self:center}
+.settings-actions .settings-icon{grid-row:1/3;align-self:center;width:1.5em;height:1.5em;fill:none;stroke:#abefd8;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .settings-actions small{color:#b5c2ce;font-size:.7em}
 @media(max-width:1500px){.poster-layout .channels{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:1110px){.poster-layout .channels{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -436,3 +436,7 @@ body .home-tile:focus svg{opacity:1}
 #catalog-refresh-status{margin:.6em 0 0;color:#afedd8;font-family:Almarai,Cairo,sans-serif}
 body.tv-package #cinema-bg::before{inset:0;animation-name:tv-aurora-drift}
 @keyframes tv-aurora-drift{from{transform:translate3d(-1%,0,0) scale(1.04)}to{transform:translate3d(1%,0,0) scale(1.04)}}
+
+#settings-catalogs{grid-column:1/-1}
+#catalog-refresh-status:empty{display:none}
+@media(max-width:560px){.settings-actions{grid-template-columns:1fr}}
