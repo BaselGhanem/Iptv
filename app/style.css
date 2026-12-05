@@ -407,9 +407,29 @@ body.theater #route-status{position:fixed;top:5vh;left:15vw;visibility:visible}
 
 #resume-toggle{display:inline-flex;align-items:center;gap:.37em;padding:.3em .55em;min-height:2em;border:1px solid #54786f;background:#1c3838;color:#dcfff3;font-size:.68em}
 #resume-toggle svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#resume-shelf[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:.65em;width:min(63vw,820px);max-height:78vh;padding:.9em 1em;background:linear-gradient(155deg,#203740,#121b27 68%);border-color:#4e6d78;overflow:hidden}
-#resume-shelf #resume-items{display:grid;gap:.36em;grid-template-columns:minmax(0,1fr);overflow:auto;min-height:0;padding:.2em}
-#resume-shelf .resume-card{width:100%;padding:.48em .64em .7em;font-size:1em}
-#resume-shelf .resume-card strong{font-size:.96em}
-#resume-shelf::backdrop{background:#050b14a6}
-@media(max-width:750px){#resume-shelf[open]{width:84vw}}
+body.resume-view>header,body.resume-view>.home-screen,body.resume-view>#library-layout,body.resume-view>.foot{display:none!important}
+#resume-shelf{position:fixed;inset:0;z-index:5;display:grid;grid-template-rows:auto minmax(0,1fr);gap:.8em;overflow:hidden;border:0;padding:clamp(14px,4vh,52px) clamp(16px,5vw,90px);background:radial-gradient(ellipse at 88% 0%,#254749,transparent 62%),#101824}
+.resume-page-head{display:flex;align-items:center;justify-content:space-between}
+.resume-page-head h2{margin:.06em 0 0;font-size:clamp(24px,5vh,62px)}
+#resume-shelf #resume-items{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.68em;overflow:auto;min-height:0;align-content:start;padding:.24em .12em .8em}
+#resume-shelf .resume-card{width:100%;padding:.25em;gap:0;background:#172532;border-color:#ffffff1f;overflow:hidden}
+#resume-shelf .resume-card:focus{background:#24443f;box-shadow:none;border-color:transparent}
+#resume-shelf .resume-card:focus .resume-caption strong{color:#9ef4de}
+.resume-art{display:grid;place-items:center;position:relative;height:clamp(128px,40vh,405px);background:radial-gradient(ellipse at top right,#31585c,#172430 75%);border-radius:.52em;overflow:hidden;color:#abe5d2;font:2.2em Cairo,sans-serif}
+.resume-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.resume-caption{display:grid;min-width:0;gap:.2em;padding:.38em .36em .6em}
+#resume-shelf .resume-card strong{font-size:.92em}
+@media(max-width:1050px){#resume-shelf #resume-items{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:670px){#resume-shelf #resume-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Instant remote selection; only the shared decorative light slides. */
+.home-cards.glow-ready #home-glow{transition:transform .14s ease-out,opacity .08s linear}
+body .home-tile:focus strong{color:var(--tone)}
+body .home-tile:focus svg{opacity:1}
+.watch-mark{display:grid;gap:.15em;margin-top:.22em;min-width:0}
+.watch-mark>progress{appearance:none;display:block;border:0;width:100%;height:.19em;background:#ffffff27;border-radius:1em;overflow:hidden}
+.watch-mark>progress::-webkit-progress-bar{background:#ffffff27}
+.watch-mark>progress::-webkit-progress-value{background:#8be4ca;border-radius:1em}
+.watch-mark>progress::-moz-progress-bar{background:#8be4ca;border-radius:1em}
+.poster-layout .watch-mark>small,.episode-layout .watch-mark>small{color:#a8ecd7;font-family:Almarai,Cairo,Arial,sans-serif}
+@media(prefers-reduced-motion:reduce){.home-cards.glow-ready #home-glow{transition:none}}
