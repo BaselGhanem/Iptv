@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' https: http: blob:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<title>موجة | IPTV</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="provider.js"></script><script defer src="app.js"></script>
+</head>
+<body>
+<header class="top">
+ <div class="brand"><img src="icon.png" alt=""><div><strong>موجة</strong><small>IPTV <span>·</span> تصميم باسل غانم</small></div></div>
+ <nav aria-label="التنقل"><button id="browse">القنوات</button><button id="favorites" aria-pressed="false">المفضلة <span>☆</span></button><button id="sources" class="bright" aria-haspopup="dialog">إضافة اشتراك <span>＋</span></button></nav>
+</header>
+<main class="layout">
+ <aside id="catalog" class="rail" aria-label="دليل القنوات">
+  <div class="rail-top"><div><h1 id="rail-title">القنوات</h1><span id="count">٠ قناة</span></div>
+   <input id="search" type="search" placeholder="ابحث عن قناة" aria-label="ابحث عن قناة" autocomplete="off">
+   <label class="groups">التصنيف <select id="groups" aria-label="التصنيف"><option value="">الكل</option></select></label>
+  </div>
+  <div id="channels" class="channels"></div>
+  <div class="paging" id="paging" hidden><button id="page-prev" aria-label="صفحة القنوات السابقة">السابق</button><span id="page-count"></span><button id="page-next" aria-label="صفحة القنوات التالية">التالي</button></div>
+ </aside>
+ <section class="player" aria-labelledby="track">
+  <div class="screen"><video id="video" preload="none" playsinline aria-label="مشغّل القناة"></video>
+   <div id="stage" class="stage"><div aria-hidden="true" class="wave">◈</div><p class="eyebrow">بث التلفزيون</p><h2 id="stage-title">قنواتك في مكان واحد</h2><p id="stage-note">أضف اشتراكك من المزوّد، أو جرّب مقطع بث تجريبي.</p><button class="bright" id="demo">جرّب البث</button></div>
+  </div>
+  <div class="now"><div><span class="eyebrow" id="track-group">المشغّل</span><h2 id="track">اختار قناة</h2></div><div class="controls"><button id="play" aria-label="تشغيل" disabled>▶</button><button id="star" aria-label="إضافة القناة للمفضلة" aria-pressed="false" disabled>☆</button><button id="wide" aria-label="توسيع المشغّل" aria-pressed="false">⛶</button></div></div>
+  <p id="status" class="status" role="status"></p>
+ </section>
+</main>
+<footer class="foot" aria-label="اختصارات الريموت"><span><i class="red"></i> القنوات</span><span><i class="green"></i> تشغيل / باوز</span><span><i class="yellow"></i> المفضلة</span><span><i class="blue"></i> الاشتراك</span></footer>
+<dialog id="source-dialog" aria-labelledby="source-title">
+ <div class="modal-head"><div><p class="eyebrow">IPTV</p><h2 id="source-title">دخول الاشتراك</h2></div><button id="close" type="button">إغلاق</button></div>
+ <p id="privacy">البيانات بتروح مباشرة لمزوّدك. ما في قنوات مضمّنة ولا وسيط لخدمة الاشتراك.</p>
+ <form id="account-form" autocomplete="off">
+  <div class="fields">
+   <label>اسم للاشتراك <span>اختياري</span><input id="profile" maxlength="65" placeholder="بيتي"></label>
+   <label>اسم المستخدم<input id="username" dir="ltr" autocomplete="off" required maxlength="150" spellcheck="false"></label>
+   <label>كلمة السر <input id="password" type="password" dir="ltr" autocomplete="off" required maxlength="200"></label>
+   <label>رابط السيرفر مع البورت إن وجد<input id="server" type="url" inputmode="url" dir="ltr" placeholder="https://provider.example:443" required maxlength="400" spellcheck="false"></label>
+  </div>
+  <div class="checks"><label><input id="remember" type="checkbox"> تذكّر الاشتراك على هذا التلفزيون</label><label id="http-choice" hidden><input id="allow-http" type="checkbox"> مزوّدي يستخدم HTTP غير المشفّر</label></div>
+  <p class="http-warning" id="http-warning" hidden>HTTP ببعت اسم المستخدم وكلمة السر بدون تشفير. استخدم HTTPS إذا مزوّدك بدعمه.</p>
+  <div class="input-line"><button id="signin" class="bright" type="submit">دخول</button><button class="danger" id="reset" type="button" hidden>إزالة الاشتراك من الجهاز</button></div>
+ </form>
+ <p id="source-status" role="status"></p>
+</dialog>
+</body>
+</html>
