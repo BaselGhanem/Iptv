@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.15";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.16";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -1529,7 +1529,7 @@ if(reduce.addEventListener)reduce.addEventListener("change",homeMotion);
 else if(reduce.addListener)reduce.addListener(homeMotion);
 homeMotion();
 // Display Amman wall time from the network, independent of the TV's clock and timezone database.
-const onlineClock=by("internet-clock");
+const onlineClock=by("internet-clock"),clockDigits=by("clock-digits"),clockPeriod=by("clock-period");
 const clockSources=[
  ["https://timeapi.io/api/Time/current/zone?timeZone=Asia%2FAmman",d=>d.timeZone==="Asia/Amman"?d.dateTime:null],
  ["https://worldtime.timezone.io/api/timezone/Asia/Amman",d=>d.timezone==="Asia/Amman"?d.datetime:null]
@@ -1539,8 +1539,13 @@ function paintInternetClock(){
  if(!clockBase)return;
  const time=new Date(clockBase.wall+performance.now()-clockBase.at);
  const pad=n=>String(n).padStart(2,"0"),h=time.getUTCHours();
- const text=pad(h%12||12)+":"+pad(time.getUTCMinutes())+":"+pad(time.getUTCSeconds())+(h<12?" AM":" PM");
- if(onlineClock.textContent!==text)onlineClock.textContent=text;
+ const text=pad(h%12||12)+":"+pad(time.getUTCMinutes())+":"+pad(time.getUTCSeconds());
+ const period=h<12?"AM":"PM";
+ if(clockDigits.textContent!==text){
+  clockDigits.textContent=text;
+  onlineClock.dateTime=pad(h)+":"+text.slice(3);
+ }
+ if(clockPeriod.textContent!==period)clockPeriod.textContent=period;
 }
 async function syncInternetClock(){
  if(clockSyncing)return;
@@ -1596,15 +1601,22 @@ function stopIntroSound(){
 function dismissIntro(){
  if(intro.hidden)return;
  intro.hidden=true;clearTimeout(introTimer);stopIntroSound();
- document.removeEventListener("keydown",dismissIntro,true);
- document.removeEventListener("pointerdown",dismissIntro,true);
+ document.removeEventListener("keydown",handleIntroKey,true);
+}
+function handleIntroKey(e){
+ if(intro.hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==="Escape"||e.key==="BrowserBack"||e.keyCode===461){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(!e.repeat)dismissIntro();
+ }else if(dirs[e.key]||dirs[e.keyCode]||e.key==="Enter"||e.key===" "||colored[e.key]||colored[e.keyCode]){
+  e.preventDefault();e.stopImmediatePropagation();
+ }
 }
 if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)dismissIntro();
 else{
  intro.addEventListener("animationend",e=>{if(e.target===intro)dismissIntro()});
- introTimer=setTimeout(dismissIntro,1900);playIntroSound();
- document.addEventListener("keydown",dismissIntro,true);
- document.addEventListener("pointerdown",dismissIntro,true);
+ introTimer=setTimeout(dismissIntro,3250);playIntroSound();
+ document.addEventListener("keydown",handleIntroKey,true);
 }
 
 document.title="Basel Flix";initTvFields();

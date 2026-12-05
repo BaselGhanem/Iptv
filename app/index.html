@@ -18,7 +18,7 @@
  </div>
 <header class="top">
  <div class="brand"><svg class="flix-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="60" rx="13" fill="#130d11" stroke="#76353f" stroke-width="2"/><path d="M18 13h16c8 0 13 5 13 11 0 4-2 7-5 9 4 1 7 4 7 9 0 7-5 11-14 11H18Z" fill="#f5384e"/><path d="m28 24 13 9-13 9Z" fill="#130d11"/></svg><div><strong class="flix-wordmark" lang="en" dir="ltr">Basel <span>Flix</span></strong><small>تصميم باسل غانم · أبو موسى</small></div></div>
- <time id="internet-clock" dir="ltr" aria-label="توقيت عمّان" title="جارٍ مزامنة توقيت عمّان">--:--:-- --</time>
+ <time id="internet-clock" dir="ltr" aria-label="توقيت عمّان" title="جارٍ مزامنة توقيت عمّان"><span id="clock-digits">--:--:--</span> <span id="clock-period">--</span></time>
  <nav aria-label="التنقل"><button type="button" id="home" aria-label="الرئيسية" data-tip="الرئيسية"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg></button><button type="button" id="browse" aria-label="القنوات" data-tip="القنوات" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm3 16h8m-5-13 5 3.5-5 3.5z"/></svg></button><button type="button" id="movies" aria-label="الأفلام" data-tip="الأفلام" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10h18v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm0 0L20 6l-1-4L2 6zm5-5 3 3m3-4 3 3"/></svg></button><button type="button" id="series" aria-label="المسلسلات" data-tip="المسلسلات" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 4h12a2 2 0 0 1 2 2v11M4 8h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Zm3 4h6m-6 4h5"/></svg></button><button type="button" id="favorites" aria-label="المفضلة" data-tip="المفضلة" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m12 3 2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 18l-5.8 3 1.1-6.5-4.7-4.6 6.5-1z"/></svg></button><button type="button" id="updates" aria-label="تحديث التطبيق" data-tip="تحديث التطبيق" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5m5 0a8 8 0 1 0-2.4 5.7"/></svg><span id="update-badge" aria-hidden="true" hidden>1</span></button><button type="button" id="settings" aria-label="الإعدادات" data-tip="الإعدادات" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 3v5m0 5v8M12 3v10m0 5v3m7-18v2m0 5v11M3 8h4m3 5h4m3-8h4M3 13h4m3 5h4m3-8h4"/></svg></button></nav>
 </header>
 <p id="route-status" role="status" hidden></p>
@@ -118,7 +118,7 @@
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.15"</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.16"</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>
