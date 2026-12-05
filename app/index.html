@@ -31,7 +31,7 @@
  <aside id="catalog" class="rail" aria-label="دليل القنوات">
   <div class="rail-top"><div><h1 id="rail-title">القنوات</h1><span id="count">٠ قناة</span><button id="back-series" hidden>رجوع للمسلسلات</button></div>
    <input id="search" type="search" placeholder="ابحث عن قناة" aria-label="ابحث عن قناة" autocomplete="off">
-   <label class="groups">التصنيف <select id="groups" aria-label="التصنيف"><option value="">الكل</option></select></label>
+   <label class="groups"><span id="group-label">التصنيف</span> <select id="groups" aria-label="التصنيف"><option value="">الكل</option></select></label>
   </div>
   <div id="channels" class="channels"></div>
   <div class="paging" id="paging" hidden><button id="page-prev" aria-label="صفحة القنوات السابقة">السابق</button><span id="page-count"></span><button id="page-next" aria-label="صفحة القنوات التالية">التالي</button></div>
@@ -85,7 +85,7 @@
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث موجة</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.3.1</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.3.2</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>

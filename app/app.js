@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.1";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.2";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -142,12 +142,12 @@ function paintSpot(item,loading=false){
  if(!active)return;
  const info=spotInfo(item);
  by("spot-label").textContent=item?section==="episodes"?(seriesItem?.name||"المسلسل"):item.kind==="series"?"مسلسل":"فيلم":"مكتبة موجة";
- by("spot-title").textContent=item?.name||titles[section];
+ by("spot-title").textContent=item?.kind==="episode"?episodeLabel(item).title:item?.name||titles[section];
  const meta=[info.year,info.genre||item?.group,info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
  by("spot-meta").textContent=meta;by("spot-meta").hidden=!meta;
  by("spot-plot").textContent=info.plot||(item?(loading?"جاري جلب النبذة…":"المزوّد ما أضاف نبذة لهذا العنوان."):"اختار عنوان من المكتبة لمعاينته.");
  by("spot-actions").hidden=!item;by("spot-more").hidden=!(info.plot||info.cast||info.director);
- setCover(by("spot-img"),info.backdrop||info.poster||spotInfo(seriesItem).backdrop||seriesItem?.poster||"");
+ setCover(by("spot-img"),info.backdrop||spotInfo(seriesItem).backdrop||seriesItem?.poster||info.poster||"");
  if(item){
   by("spot-open").textContent=item.kind==="series"?"عرض الحلقات ‹":"▶ تشغيل";
   const marked=fav.has(itemKey(item));
@@ -283,18 +283,28 @@ function groups(){
  for(const group of [...counts.keys()].sort((x,y)=>x.localeCompare(y,"ar")))el.add(new Option(group+(inVOD()?" · "+number.format(counts.get(group)):""),group));
  if([...el.options].some(o=>o.value===val))el.value=val;
 }
+function episodeLabel(item){
+ const series=seriesItem?.name||"";
+ let text=item.name.replace(/\bS\d{1,3}\s*E\d{1,4}\b/gi," ").replace(/\bEpisode\s*#?\s*\d+\b/gi," ");
+ if(series&&text.includes(series))text=text.replace(series," ");
+ text=text.replace(/^[\s:|#·–—-]+|[\s:|#·–—-]+$/g,"").replace(/\s{2,}/g," ");
+ if(/^الحلقة\s*[٠-٩0-9]+$/.test(text))text="";
+ const episode=item.episode>0?"الحلقة "+number.format(item.episode):"الحلقة";
+ return {title:text||episode,detail:text?episode+(item.season?" · "+item.group:""):item.season?item.group:""};
+}
 function list(){
  const filtered=visibleList(),pages=Math.max(1,Math.ceil(filtered.length/pageSize));
  page=Math.min(pages-1,Math.max(0,page));
  if(posterObserver)posterObserver.disconnect();
  channels.textContent="";channels.scrollTop=0;
- document.body.classList.toggle("vod-layout",inVOD());document.body.classList.toggle("poster-layout",inGrid());
+ document.body.classList.toggle("episode-layout",section==="episodes");document.body.classList.toggle("vod-layout",inVOD());document.body.classList.toggle("poster-layout",inGrid());
  by("catalog").setAttribute("aria-label",titles[section]);
  const heading=section==="episodes"?(seriesItem?.name||titles.episodes):titles[section];
  by("rail-title").textContent=favoritesOnly?"المفضلة · "+heading:heading;
  by("back-series").hidden=section!=="episodes";
  for(const [name,id] of [["live","browse"],["movies","movies"],["series","series"]])by(id).setAttribute("aria-pressed",String(section===name||(section==="episodes"&&name==="series")));
- by("search").placeholder=section==="live"?"ابحث عن قناة":"ابحث عن عنوان";
+ const search=by("search"),label=section==="live"?"ابحث عن قناة":section==="episodes"?"ابحث عن حلقة":"ابحث عن عنوان";
+ search.placeholder=label;search.setAttribute("aria-label",label);by("group-label").textContent=section==="episodes"?"الموسم":"التصنيف";
  by("favorites").setAttribute("aria-pressed",String(favoritesOnly));
  by("count").textContent=number.format(filtered.length)+(section==="live"?" قناة":" عنوان");
  by("paging").hidden=pages<=1;by("page-prev").disabled=page===0;by("page-next").disabled=page>=pages-1;by("page-count").textContent=number.format(page+1)+" / "+number.format(pages);
@@ -314,13 +324,18 @@ function list(){
   if(current&&itemKey(item)===itemKey(current))b.setAttribute("aria-current","true");
   const n=document.createElement("span");n.className="ch-index";n.textContent=number.format(page*pageSize+i+1);
   const d=document.createElement("div"),name=document.createElement("strong"),g=document.createElement("small");name.textContent=item.name;g.textContent=item.group;d.className="ch-copy";d.append(name,g);
+  if(item.kind==="episode"){
+   const label=episodeLabel(item);
+   n.textContent="▶";n.setAttribute("aria-hidden","true");
+   name.textContent=label.title;g.textContent=label.detail;g.hidden=!label.detail;
+  }
   if(posters){
    const art=document.createElement("span"),img=document.createElement("img"),mark=document.createElement("span");
    art.className="poster-art";img.alt="";img.hidden=true;img.dataset.poster=item.poster||"";
    mark.className="poster-glyph";mark.setAttribute("aria-hidden","true");mark.textContent=item.kind==="movie"?"◇":"▤";
    art.append(mark,img);b.append(art,d);if(item.poster)deferred.push([img,art,item.poster]);
   }else {
-   if(item.poster){const img=document.createElement("img");img.alt="";img.hidden=true;img.className="channel-logo";const logo=document.createElement("span");logo.className="logo-slot";logo.append(img);b.append(logo);deferred.push([img,logo,item.poster])}
+   if(item.kind==="live"&&item.poster){const img=document.createElement("img");img.alt="";img.hidden=true;img.className="channel-logo";const logo=document.createElement("span");logo.className="logo-slot";logo.append(img);b.append(logo);deferred.push([img,logo,item.poster])}
    b.append(n,d);
   }
   const star=document.createElement("span");star.className="ch-star";star.textContent="★";star.hidden=!fav.has(itemKey(item));b.append(star);f.append(b);
