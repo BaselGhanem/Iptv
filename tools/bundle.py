@@ -33,7 +33,7 @@ html = """<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
 <style id="mawja-theme">body{margin:0;background:#102430;color:#ecf8f6;display:grid;place-items:center;min-height:100vh;font:20px system-ui,Arial,sans-serif}</style></head>
 <body><p>جارٍ فتح Basel Flix…</p><script>""" + boot + "</script></body></html>"
 (out / "index.html").write_text(html)
-for name in ("appinfo.json", "icon.png", "largeIcon.png", "preview.mp4"):
+for name in ("appinfo.json", "icon.png", "largeIcon.png"):
     shutil.copy2(source / name, out / name)
 for name in ("Cairo-OFL.txt", "Almarai-OFL.txt"):
     shutil.copy2(source / "fonts" / name, out / name)

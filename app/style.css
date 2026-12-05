@@ -475,3 +475,10 @@ body:not(.on-home) .top nav #series[aria-pressed="true"]{display:none}
 .brand-credit .credit-divider{width:.68em;height:1px;background:#cc788b;opacity:.8}
 .brand-credit .credit-alias{color:#e4c7cd;font-size:.87em}
 @media(max-width:680px){.top .brand .brand-credit{gap:.27em;padding-inline:.36em;font-size:clamp(8px,1.52vw,11px)}}
+
+.order-hint{position:fixed;z-index:30;left:50%;bottom:5vh;transform:translateX(-50%);padding:.55em 1.12em;border:1px solid #e0909c;border-radius:999px;background:#22151ff5;color:#fff2f1;font:700 .77em Almarai,Arial,sans-serif;white-space:nowrap;pointer-events:none;box-shadow:0 .25em 1.1em #08070bd4}
+body .being-ordered,body .being-ordered .resume-card{outline:2px solid #ff879a!important;outline-offset:-3px;box-shadow:inset 0 0 0 3px #581f3e!important}
+
+.flix-sound-hint{position:absolute;bottom:10vh;left:50%;transform:translateX(-50%);font:700 clamp(11px,1.65vh,19px) Almarai,Arial,sans-serif;color:#e8bcc4;white-space:nowrap}
+.flix-intro.flix-intro-audio-retry{animation:flix-intro-retry-exit 1.6s ease both}
+@keyframes flix-intro-retry-exit{0%,87%{opacity:1}100%{opacity:0}}

@@ -15,6 +15,7 @@
   <div class="flix-beam" aria-hidden="true"></div>
   <div class="flix-intro-title" dir="ltr" lang="en">BASEL <span>FLIX</span></div>
   <div class="flix-intro-line" aria-hidden="true"></div>
+  <span id="flix-sound-hint" class="flix-sound-hint" hidden>OK لتشغيل صوت الافتتاحية</span>
  </div>
 <header class="top">
  <div class="brand"><svg class="flix-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="60" rx="13" fill="#130d11" stroke="#76353f" stroke-width="2"/><path d="M18 13h16c8 0 13 5 13 11 0 4-2 7-5 9 4 1 7 4 7 9 0 7-5 11-14 11H18Z" fill="#f5384e"/><path d="m28 24 13 9-13 9Z" fill="#130d11"/></svg><div><strong class="flix-wordmark" lang="en" dir="ltr">Basel <span>Flix</span></strong><small class="brand-credit" dir="rtl"><span class="credit-role">تصميم</span><b>باسل غانم</b><span class="credit-divider" aria-hidden="true"></span><span class="credit-alias">أبو موسى</span></small></div></div>
@@ -58,7 +59,7 @@
   <div class="screen"><video id="video" hidden preload="none" playsinline aria-label="مشغّل القناة"></video>
    <button id="video-surface" type="button" aria-label="الفيديو: اضغط موافق لملء الشاشة" hidden><span>موافق <b>ملء الشاشة</b></span></button>
    <button id="wide" type="button" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-11-5v5h5"/></svg><span>ملء الشاشة</span></button>
-   <div id="stage" class="stage"><div aria-hidden="true" class="wave">◈</div><p class="eyebrow">بث التلفزيون</p><h2 id="stage-title">قنواتك في مكان واحد</h2><p id="stage-note">أضف اشتراكك من المزوّد، أو جرّب مقطع الفيديو المدمج.</p><button class="bright" id="demo">اختبار الفيديو</button></div>
+   <div id="stage" class="stage"><div aria-hidden="true" class="wave">◈</div><p class="eyebrow">بث التلفزيون</p><h2 id="stage-title">قنواتك في مكان واحد</h2><p id="stage-note">أضف اشتراكك من المزوّد لعرض القنوات.</p></div>
   </div>
   <div class="transport" id="transport">
    <div class="now"><div><span class="eyebrow" id="track-group">المشغّل</span><span id="zap-hint" aria-hidden="true" hidden>↑ السابقة · ↓ التالية</span><h2 id="track">اختار قناة</h2></div></div>
@@ -104,7 +105,7 @@
  </form>
  <p id="source-status" role="status"></p>
  </div>
- <div class="sign-art"><div class="signal-frame"><svg class="flix-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="60" rx="13" fill="#130d11" stroke="#76353f" stroke-width="2"/><path d="M18 13h16c8 0 13 5 13 11 0 4-2 7-5 9 4 1 7 4 7 9 0 7-5 11-14 11H18Z" fill="#f5384e"/><path d="m28 24 13 9-13 9Z" fill="#130d11"/></svg></div><strong class="flix-wordmark" lang="en" dir="ltr">Basel <span>Flix</span></strong><small>قنواتك، على شاشتك</small><button id="demo-sign" type="button">▶ اختبار الفيديو بدون اشتراك</button></div>
+ <div class="sign-art"><div class="signal-frame"><svg class="flix-mark" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><rect x="2" y="2" width="60" height="60" rx="13" fill="#130d11" stroke="#76353f" stroke-width="2"/><path d="M18 13h16c8 0 13 5 13 11 0 4-2 7-5 9 4 1 7 4 7 9 0 7-5 11-14 11H18Z" fill="#f5384e"/><path d="m28 24 13 9-13 9Z" fill="#130d11"/></svg></div><strong class="flix-wordmark" lang="en" dir="ltr">Basel <span>Flix</span></strong><small>قنواتك، على شاشتك</small></div>
  </div>
 </dialog>
 <dialog id="synopsis" aria-labelledby="synopsis-title">
@@ -117,7 +118,7 @@
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.17"</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.18"</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>

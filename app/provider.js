@@ -51,7 +51,8 @@ async function live(config,signal){
   if(!/^\d{1,20}$/.test(id)||seen.has(id))continue;
   seen.add(id);
   const group=groupNames.get(String(item.category_id))||"بدون تصنيف";
-  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,poster:[item.stream_icon,item.logo,item.logo_url,item.channel_logo,item.tv_logo,item.icon,item.thumbnail].map(v=>artwork(v,base,config.allowHttp)).find(Boolean)||""});
+  const logos=[...new Set([item.stream_icon,item.streamIcon,item.logo,item.logo_url,item.logoUrl,item.channel_logo,item.tv_logo,item.icon,item.thumbnail,item.thumbnail_url,item.image,item.epg_logo].map(v=>artwork(v,base,config.allowHttp)).filter(Boolean))].slice(0,5);
+  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,poster:logos[0]||"",logos});
   if(items.length>=15000)break;
  }
  return items;

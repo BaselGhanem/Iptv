@@ -1,12 +1,10 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.17";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.18";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
-const demo={id:"demo",name:"اختبار الفيديو المدمج",group:"تجربة المشغّل",demo:true};
-const sample="./preview.mp4";
 const number=new Intl.NumberFormat("ar-JO",{useGrouping:false});
 const packaged=location.protocol==="file:";
 document.body.classList.toggle("tv-package",packaged);
@@ -105,6 +103,7 @@ function localScope(c){
 }
 function loadWatchHistory(){
  historyKey=config?localScope(config):"";
+ loadListOrders();
  try{const saved=historyKey?JSON.parse(localStorage.getItem(historyKey)):null;watchHistory=saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{}}catch{watchHistory={}}
  episodeProgress={};
  try{
@@ -179,8 +178,8 @@ const resumePanel=by("resume-shelf"),resumeToggle=by("resume-toggle"),resumeItem
 let resumeArtObserver=null,lastDismissed=null;
 function resumeEntries(){
  const scope=section==="movies"?"movie":section==="series"?"episode":"";
- return scope?Object.entries(watchHistory).filter(([,entry])=>entry?.item?.kind===scope&&!entry.dismissed&&(!entry.finished||entry.next))
-  .sort((a,b)=>b[1].updated-a[1].updated):[];
+ return scope?applyListOrder(Object.entries(watchHistory).filter(([,entry])=>entry?.item?.kind===scope&&!entry.dismissed&&(!entry.finished||entry.next))
+  .sort((a,b)=>b[1].updated-a[1].updated),"resume:"+section,x=>x[0]):[];
 }
 function paintResumeShelf(){
  const entries=resumeEntries();
@@ -225,7 +224,7 @@ function drawResumeCards(){
   }
   button.onclick=()=>{closeResumePage(false);void resumeFrom(entry)};
   const remove=document.createElement("button"),tile=document.createElement("article");
-  tile.className="resume-entry";remove.className="resume-remove";remove.type="button";
+  tile.className="resume-entry";tile.dataset.orderId=key;remove.className="resume-remove";remove.type="button";
   remove.setAttribute("aria-label","إزالة "+title.textContent+" من كمّل المشاهدة");
   remove.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16m-10 0V4h4v3m4 0-.7 13H6.7L6 7m4 4v5m4-5v5"/></svg><span>إزالة</span>';
   remove.onclick=()=>dismissResume(key,tile);
@@ -252,6 +251,7 @@ resumeToggle.onclick=openResumePanel;
 by("resume-close").onclick=()=>closeResumePage();
 function closeResumePage(restore=true){
  if(resumePanel.hidden)return;
+ if(orderDrag?.parent===resumeItems)finishListMove(false);
  resumePanel.hidden=true;document.body.classList.remove("resume-view");
  if(resumeArtObserver){resumeArtObserver.disconnect();resumeArtObserver=null}
  resumeItems.textContent="";
@@ -292,17 +292,17 @@ function pumpPosters(){
  while(posterActive<3&&posterJobs.length){
   const next=posterJobs.shift();if(!next.img?.isConnected)continue;
   posterActive++;
-  void Promise.resolve(setCover(next.img,next.url)).finally(()=>{posterActive--;pumpPosters()});
+  void Promise.resolve(next.logo?setChannelLogo(next.img,next.logo):setCover(next.img,next.url)).finally(()=>{posterActive--;pumpPosters()});
  }
 }
-function queuePoster(img,url){if(!img||!url)return;posterJobs.push({img,url});pumpPosters()}
+function queuePoster(img,url,logo=null){if(!img||(!url&&!logo))return;posterJobs.push({img,url,logo});pumpPosters()}
 let highlighted=null,detailTimer=0,detailRequest=null,posterObserver=null, returnToSeries=null;
 const inVOD=()=>section==="movies"||section==="series"||section==="episodes";
 const inGrid=()=>section==="movies"||section==="series";
 function trimCache(cache,max){while(cache.size>max)cache.delete(cache.keys().next().value)}
 function cancelDetails(){clearTimeout(detailTimer);detailTimer=0;if(detailRequest)detailRequest.abort();detailRequest=null}
-function resetPresentation(){clearTimeout(previewTimer);cancelDetails();highlighted=null;returnToSeries=null;covers.clear();descriptions.clear();episodeCache.clear();posterJobs=[]}
-function requestCover(url){
+function resetPresentation(){clearTimeout(previewTimer);cancelDetails();highlighted=null;returnToSeries=null;covers.clear();logoResults.clear();descriptions.clear();episodeCache.clear();posterJobs=[]}
+function requestCover(url,timeout=9000){
  if(!covers.has(url)){
   covers.set(url,(async()=>{
    if(/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(url))return url;
@@ -310,7 +310,7 @@ function requestCover(url){
    const cached=owner?.remember?await readCatalog(owner,slot):null;
    if(cached?.url===url&&typeof cached.source==="string"&&cached.source.startsWith("data:image/"))return cached.source;
    if(owner!==config)return "";
-   const c=new AbortController(),timer=setTimeout(()=>c.abort(),9000);
+   const c=new AbortController(),timer=setTimeout(()=>c.abort(),timeout);
    try{
     const res=await fetch(url,{signal:c.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
     let type=(res.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
@@ -349,6 +349,90 @@ function setCover(img,url){
   if(source){img.onerror=()=>{img.hidden=true};img.src=source;img.hidden=false}
  });
 }
+const logoResults=new Map(), directoryVersion="logo-directory-v1";
+let directoryPromise=null,directoryReady=null,directoryRetryAt=0;
+function normalizeLogoName(name){
+ return String(name).normalize("NFKC").toLowerCase().replace(/[\u064b-\u065f\u0640]/g,"")
+  .replace(/[أإآٱ]/g,"ا").replace(/[٠-٩۰-۹]/g,x=>String("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹".indexOf(x)%10))
+  .replace(/[^a-z0-9\u0621-\u064a]/g,"");
+}
+function publicLogoCandidates(name){
+ const clean=String(name).replace(/\[(?:[a-z]{2,3}|fhd|uhd|4k|hd|sd)\]/gi," ")
+  .replace(/(?:^|[\s|·:_-])(?:fhd|uhd|4k|hd|sd|1080p|720p|hevc|h265)(?=$|[\s|·:_-])/gi," ");
+ const parts=clean.split(/[|·:]/).map(x=>x.trim()).filter(Boolean);
+ return [...new Set([normalizeLogoName(clean),...parts.reverse().map(normalizeLogoName)])].filter(x=>x.length>=4);
+}
+function logoDirectory(owner){
+ if(directoryReady)return Promise.resolve(directoryReady);
+ if(directoryPromise)return directoryPromise;
+ if(performance.now()<directoryRetryAt)return Promise.resolve(null);
+ directoryPromise=(async()=>{
+  const stored=owner?.remember?await readCatalog(owner,directoryVersion):null;
+  if(stored?.version===1&&stored.logos)return directoryReady=stored.logos;
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),6500);
+  try{
+   const response=await fetch("https://raw.githubusercontent.com/BaselGhanem/Iptv/main/releases/channel-logos-v1.json",{signal:ctrl.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+   if(!response.ok)throw Error("Directory");
+   const raw=await response.text();if(raw.length>950000)throw Error("Directory size");
+   const data=JSON.parse(raw);if(data.version!==1||!data.logos||typeof data.logos!=="object"||Array.isArray(data.logos))throw Error("Directory format");
+   directoryReady=data.logos;
+   if(config===owner)void writeCatalog(owner,directoryVersion,data);
+   return directoryReady;
+  }catch{directoryRetryAt=performance.now()+60000;return null}
+  finally{clearTimeout(timer)}
+ })().finally(()=>{directoryPromise=null});
+ return directoryPromise;
+}
+function logoRaster(source){
+ if(!source)return Promise.resolve("");
+ return new Promise(resolve=>{
+  const image=new Image();
+  image.onload=()=>{
+   try{
+    const ratio=Math.min(1,120/image.naturalWidth,82/image.naturalHeight),canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(image.naturalWidth*ratio));canvas.height=Math.max(1,Math.round(image.naturalHeight*ratio));
+    canvas.getContext("2d").drawImage(image,0,0,canvas.width,canvas.height);
+    resolve(canvas.toDataURL("image/png"));
+   }catch{resolve("")}
+  };
+  image.onerror=()=>resolve("");image.src=source;
+ });
+}
+function channelLogo(item){
+ const owner=config,urls=[...new Set([item.poster,...(Array.isArray(item.logos)?item.logos:[])].filter(Boolean))];
+ const signature=[item.id,item.name,...urls].join("\n"),id="channel-logo:"+(Number(item.id.slice(-8))%900);
+ if(!logoResults.has(signature)){
+  const job=(async()=>{
+   const cached=owner?.remember?await readCatalog(owner,id):null;
+   if(cached?.signature===signature){
+    if(cached.image)return cached.image;
+    if(cached.retryAt>Date.now())return "";
+   }
+   if(owner!==config)return "";
+   let image="";
+   for(const url of urls.slice(0,3)){
+    image=await logoRaster(await requestCover(url,3300));if(image)break;
+   }
+   if(!image&&owner===config){
+    const aliases=await logoDirectory(owner),keys=publicLogoCandidates(item.name);
+    if(aliases){
+     const url=keys.map(k=>Object.prototype.hasOwnProperty.call(aliases,k)?aliases[k]:"").find(v=>typeof v==="string"&&/^https:\/\/(?:upload\.wikimedia\.org|i\.imgur\.com|images\.pluto\.tv)\//i.test(v));
+     if(url&&!urls.includes(url))image=await logoRaster(await requestCover(url,3300));
+    }
+   }
+   if(owner===config&&(image||directoryReady))void writeCatalog(owner,id,{signature,image,retryAt:Date.now()+900000});
+   if(!image)setTimeout(()=>{if(logoResults.get(signature)===job)logoResults.delete(signature)},900000);
+   return image;
+  })();
+  logoResults.set(signature,job);trimCache(logoResults,900);
+ }
+ return logoResults.get(signature);
+}
+async function setChannelLogo(img,item){
+ const image=await channelLogo(item);
+ if(img.isConnected&&image){img.src=image;img.hidden=false}
+}
+
 function spotInfo(item){
  const info=Object.assign({},item||{});
  const detail=item&&descriptions.get(itemKey(item));
@@ -401,7 +485,7 @@ function openItem(item){
  if(item.kind==="episode"&&section==="episodes"){
   episodeReturn={series:seriesItem?.id,id:itemKey(item),scroll:channels.scrollTop,view:snapshotBrowse()};
  }
- if(!item.demo&&current&&itemKey(current)===itemKey(item)&&
+ if(current&&itemKey(current)===itemKey(item)&&
     !video.hidden&&video.getAttribute("src")&&!video.error&&!video.ended){
   playTheaterOrigin=itemKey(item);theater(true);return;
  }
@@ -480,7 +564,7 @@ function paintPlayback(){
  }
  by("restart").hidden=!watchable(current);
  const isFav=!!current&&fav.has(itemKey(current));
- by("star").disabled=!current||!!current.demo;
+ by("star").disabled=!current;
  by("star").setAttribute("aria-pressed",String(isFav));by("star").textContent=isFav?"★":"☆";
  by("track").textContent=current?.kind==="episode"?[arabicTitle(seriesItem?.name),episodeLabel(current).title].filter(Boolean).join(" · "):channelName(current)||"اختار قناة";by("track-group").textContent=current?.group?groupName(current.group):"المشغّل";
  const selected=current&&renderedRows.get(itemKey(current));
@@ -500,7 +584,7 @@ function selectChannel(item,restart=false){
   if(video.paused)togglePlay();else video.pause();return
  }
  let url;
- try{url=item.demo?sample:api.streamURL(base,config.user,config.pass,item.id,item.ext||format,item.kind||"live")}catch(e){status(e.message);return}
+ try{url=api.streamURL(base,config.user,config.pass,item.id,item.ext||format,item.kind||"live")}catch(e){status(e.message);return}
  saveProgress(true,video.ended);hasPlayed=false;lastProgressWrite=0;
  const seen=watchHistory[watchKey(item)];
  if(seen?.dismissed){seen.dismissed=false;storeCheckpoints();paintResumeShelf()}
@@ -530,12 +614,12 @@ for(const event of ["playing","pause","ended","waiting","error","durationchange"
    }
   }
   if(event==="waiting"&&current)status("جارٍ تحميل البث…");
-  if(event==="error"&&current){clearTimeout(statusTimer);video.hidden=true;paintVideoFocus();showStage("تعذّر تشغيل الفيديو",current.demo?"تعذّر تشغيل المقطع المدمج على هذا الجهاز.":"قائمة القنوات موجودة. جرّب قناة ثانية أو شيّك صيغة البث.");status("المشغّل لم يتمكّن من فتح مصدر الفيديو.")}
+  if(event==="error"&&current){clearTimeout(statusTimer);video.hidden=true;paintVideoFocus();showStage("تعذّر تشغيل الفيديو","قائمة القنوات موجودة. جرّب قناة ثانية أو شيّك صيغة البث.");status("المشغّل لم يتمكّن من فتح مصدر الفيديو.")}
  });
 }
 function stamp(seconds){const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")}
 function paintSeek(){
- const seekable=!!current&&!current.demo&&current.kind!=="live"&&Number.isFinite(video.duration)&&video.duration>0;
+ const seekable=!!current&&current.kind!=="live"&&Number.isFinite(video.duration)&&video.duration>0;
  by("seekbar").hidden=!seekable;if(!seekable)return;
  by("played").textContent=stamp(video.currentTime);by("length").textContent=stamp(video.duration);
  by("seek").value=Math.round(video.currentTime/video.duration*1000);
@@ -754,11 +838,142 @@ function catalogueGroups(){
  }
  return groupIndex.get(catalogue);
 }
+let listOrders={},orderPress=null,orderDrag=null;
+function loadListOrders(){
+ try{const saved=historyKey&&JSON.parse(localStorage.getItem(historyKey+":ordering"));
+  listOrders=saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{};
+ }catch{listOrders={}}
+}
+function browseOrderScope(){return "items:"+JSON.stringify([contextKey(),by("groups").value,favoritesOnly])}
+function applyListOrder(items,scope,getId){
+ const moves=listOrders[scope];
+ if(!Array.isArray(moves)||!moves.length||items.length<2)return items;
+ // Use a linked order so restoring a preference stays linear for very large catalogs.
+ const lookup=new Map(),head={},tail={};head.next=tail;tail.prev=head;
+ const insert=(node,after)=>{node.prev=after;node.next=after.next;after.next.prev=node;after.next=node};
+ for(const item of items){const node={item};lookup.set(getId(item),node);insert(node,tail.prev)}
+ for(const change of moves){
+  if(!Array.isArray(change))continue;
+  const [id,anchor,before]=change,node=lookup.get(id),other=lookup.get(anchor);
+  if(!node||!other||node===other)continue;
+  node.prev.next=node.next;node.next.prev=node.prev;
+  insert(node,before?other.prev:other);
+ }
+ const out=[];
+ for(let node=head.next;node!==tail;node=node.next)out.push(node.item);
+ return out;
+}
+function orderTarget(active){
+ if(!active||document.body.classList.contains("theater"))return null;
+ let item=active,parent,scope;
+ if(active.matches(".channel[data-id]")&&active.parentNode===channels){
+  parent=channels;scope=browseOrderScope();
+ }else if(active.matches(".category-row")&&category.open){
+  parent=categoryList;scope="filters:"+contextKey();
+ }else if(active.matches(".live-filter")){
+  parent=by("live-group-options");scope="filters:live";
+ }else if(active.matches(".resume-card")&&!resumePanel.hidden){
+  item=active.closest(".resume-entry");parent=resumeItems;scope="resume:"+section;
+ }else return null;
+ return {button:active,item,parent,scope};
+}
+function orderId(item){return item.dataset.id??item.dataset.group??item.dataset.orderId}
+function startListMove(entry){
+ if(!entry.button.isConnected||document.activeElement!==entry.button||entry.parent.children.length<2)return;
+ const hint=document.createElement("div");
+ hint.className="order-hint";hint.setAttribute("role","status");hint.textContent="حرّك بالأسهم · OK حفظ · Back إلغاء";
+ (entry.item.closest("dialog")||document.body).append(hint);
+ orderDrag={...entry,origin:entry.item.nextElementSibling,previous:entry.item.previousElementSibling,hint};
+ entry.item.classList.add("being-ordered");clearTimeout(previewTimer);
+}
+function moveListEntry(dir){
+ const drag=orderDrag;if(!drag)return;
+ const {item,parent,button}=drag;
+ let entries=Array.from(parent.children),i=entries.indexOf(item);if(i<0){finishListMove(false);return}
+ const grid=parent===resumeItems||(parent===channels&&inGrid());
+ const cols=grid?Math.max(1,getComputedStyle(parent).gridTemplateColumns.split(" ").length):1;
+ const offset=dir==="left"?(grid?1:0):dir==="right"?(grid?-1:0):dir==="down"?cols:-cols;
+ if(!offset)return;
+ let pos=i+offset;
+ if(grid&&(dir==="left"||dir==="right")&&Math.floor(pos/cols)!==Math.floor(i/cols))return;
+ if(pos>=entries.length&&parent===channels&&inVOD()){
+  appendCards(continuousItems,renderedCount+pageSize);entries=Array.from(parent.children);
+ }
+ pos=Math.min(pos,entries.length-1);
+ if(pos<0||pos===i)return;
+ const target=entries[pos];
+ parent.insertBefore(item,pos>i?target.nextElementSibling:target);
+ focus(button);
+}
+function finishListMove(saveMove){
+ const drag=orderDrag;if(!drag)return false;
+ orderDrag=null;
+ const {item,parent,button,origin,previous,scope,hint}=drag;
+ hint.remove();item.classList.remove("being-ordered");
+ if(item.parentNode!==parent)return true;
+ if(!saveMove){
+  parent.insertBefore(item,origin?.parentNode===parent?origin:previous?.parentNode===parent?previous.nextSibling:parent.firstChild);
+ }else if(item.nextElementSibling!==origin){
+  const adjacent=item.nextElementSibling||item.previousElementSibling;
+  if(adjacent&&orderId(adjacent)!==undefined){
+   const prior=Array.isArray(listOrders[scope])?listOrders[scope]:[];
+   delete listOrders[scope];listOrders[scope]=[...prior,[orderId(item),orderId(adjacent),!!item.nextElementSibling]].slice(-160);
+   const keys=Object.keys(listOrders);if(keys.length>80)delete listOrders[keys[0]];
+   try{if(historyKey)localStorage.setItem(historyKey+":ordering",JSON.stringify(listOrders))}catch{}
+   viewCache=null;
+  }
+ }
+ if(parent===channels&&section==="live")
+  Array.from(channels.children).forEach((row,i)=>{const n=row.querySelector(".ch-index");if(n)n.textContent=number.format(page*pageSize+i+1)});
+ focus(button);return true;
+}
+function isRemoteOK(e){return e.key==="Enter"||e.keyCode===13}
+document.addEventListener("keydown",e=>{
+ if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||!by("flix-intro").hidden)return;
+ if(orderDrag){
+  const dir=dirs[e.key]||dirs[e.keyCode];
+  if(dir){e.preventDefault();e.stopImmediatePropagation();moveListEntry(dir);return}
+  if(isRemoteOK(e)&&!orderPress&&!e.repeat){
+   e.preventDefault();e.stopImmediatePropagation();
+   orderPress={consumed:true};finishListMove(true);return;
+  }
+  if(isRemoteOK(e)){e.preventDefault();e.stopImmediatePropagation();return}
+  if(e.key==="Escape"||e.key==="BrowserBack"||e.keyCode===461){
+   e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)finishListMove(false);return;
+  }
+  if(colored[e.key]||colored[e.keyCode]){e.preventDefault();e.stopImmediatePropagation()}
+  return;
+ }
+ if(!isRemoteOK(e))return;
+ const entry=orderTarget(document.activeElement);
+ if(!entry&&!orderPress)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(orderPress||e.repeat)return;
+ const press={button:entry.button,consumed:false,timer:0};
+ orderPress=press;press.timer=setTimeout(()=>{
+  if(orderPress===press){startListMove(entry);press.consumed=!!orderDrag}
+ },650);
+},true);
+document.addEventListener("keyup",e=>{
+ if(!orderPress||!isRemoteOK(e))return;
+ const press=orderPress;clearTimeout(press.timer);orderPress=null;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!press.consumed&&press.button?.isConnected&&document.activeElement===press.button)press.button.click();
+},true);
+window.addEventListener("blur",()=>{
+ clearTimeout(orderPress?.timer);orderPress=null;
+ if(orderDrag)finishListMove(false);
+});
+document.addEventListener("click",e=>{
+ if(orderDrag){e.preventDefault();e.stopImmediatePropagation();finishListMove(false)}
+},true);
+
 function visibleList(){
  const q=by("search").value,group=by("groups").value,marked=favoritesOnly;
  if(viewCache?.catalogue===catalogue&&viewCache.q===q&&viewCache.group===group&&viewCache.marked===marked)return viewCache.items;
  const keyword=normalize(q),source=group?catalogueGroups().get(group)||[]:inGrid()?newestCatalog().items:catalogue;
- const items=!marked&&!keyword?source:source.filter(i=>(!marked||fav.has(itemKey(i)))&&(!keyword||(i.searchName||(i.searchName=normalize(i.name+" "+channelName(i)))).includes(keyword)));
+ const matching=!marked&&!keyword?source:source.filter(i=>(!marked||fav.has(itemKey(i)))&&(!keyword||(i.searchName||(i.searchName=normalize(i.name+" "+channelName(i)))).includes(keyword)));
+ const items=applyListOrder(matching,browseOrderScope(),itemKey);
  viewCache={catalogue,q,group,marked,items};return items;
 }
 function groups(){
@@ -772,7 +987,7 @@ function groups(){
 }
 function paintLiveGroups(names){
  const side=by("live-group-options");side.textContent="";
- for(const [value,count] of [["",catalogue.length],...names.map(name=>[name,groupStats.get(name)])]){
+ for(const [value,count] of applyListOrder([["",catalogue.length],...names.map(name=>[name,groupStats.get(name)])],"filters:live",x=>x[0])){
   const b=document.createElement("button"),caption=document.createElement("span"),n=document.createElement("small");
   b.type="button";b.className="live-filter";b.dataset.group=value;
   caption.textContent=groupName(value);n.textContent=number.format(count||0);b.append(caption,n);
@@ -783,7 +998,7 @@ function paintCategory(){
  const selected=by("groups").value,q=normalize(categoryQuery.value);
  categoryList.textContent="";categoryList.scrollTop=0;
  const options=[["",catalogue.length],...[...by("groups").options].slice(1).map(o=>[o.value,groupStats.get(o.value)])];
- for(const [name,count] of options){
+ for(const [name,count] of applyListOrder(options,"filters:"+contextKey(),x=>x[0])){
   const label=groupName(name);if(q&&!normalize(label).includes(q)&&!normalize(name).includes(q))continue;
   const button=document.createElement("button"),text=document.createElement("span"),n=document.createElement("small");
   button.className="category-row";button.type="button";button.dataset.group=name;button.setAttribute("aria-pressed",String(selected===name));
@@ -812,6 +1027,7 @@ by("category-toggle").onclick=()=>openCategory();
 categoryQuery.oninput=paintCategory;
 by("category-close").onclick=()=>category.close();
 category.addEventListener("close",()=>{
+ if(orderDrag?.parent===categoryList)finishListMove(false);
  by("category-toggle").setAttribute("aria-expanded","false");
  const prior=categoryRestore;categoryRestore=null;drawerFromResults=null;
  if(prior){restoreBrowse(prior);focus(ensureCard(prior.id)||by("category-toggle"))}
@@ -828,6 +1044,7 @@ function episodeLabel(item){
  return {title:(text?arabicTitle(text):"")||episode,detail:text?episode+(item.season?" · "+item.group:""):item.season?item.group:""};
 }
 function list(){
+ if(orderDrag?.parent===channels)finishListMove(false);
  paintResumeShelf();
  const filtered=visibleList(),pages=inVOD()?1:Math.max(1,Math.ceil(filtered.length/pageSize));
  page=Math.min(pages-1,Math.max(0,page));
@@ -861,7 +1078,10 @@ function list(){
   channels.append(msg);choosePreview(null);return;
  }
  if(typeof IntersectionObserver==="function")posterObserver=new IntersectionObserver((entries,observer)=>{
-  for(const entry of entries)if(entry.isIntersecting){observer.unobserve(entry.target);queuePoster(entry.target.tagName==="IMG"?entry.target:entry.target.querySelector("img"),entry.target.dataset.poster||"")}
+  for(const entry of entries)if(entry.isIntersecting){
+   const target=entry.target;observer.unobserve(target);
+   queuePoster(target.tagName==="IMG"?target:target.querySelector("img"),target.dataset.poster||"",renderedItems.get(target.dataset.logoFor));
+  }
  },{root:channels,rootMargin:"45px"});else posterObserver=null;
  appendCards(filtered,renderedCount+pageSize);
  if(inVOD())choosePreview(filtered[0]);else {cancelDetails();highlighted=null;paintSpot(null)}
@@ -893,7 +1113,8 @@ function appendCards(items,end){
     const token=channelName(item).split(" · ")[0].replace(/^ال/,"").trim();
     const words=token.split(/\s+/);fallback.textContent=(words.length>1?words.slice(0,2).map(w=>w.charAt(0)).join(""):token.slice(0,2)).toUpperCase()||"TV";
     logo.append(fallback);b.append(logo);
-    if(item.poster){const img=document.createElement("img");img.alt="";img.hidden=true;img.className="channel-logo";logo.prepend(img);deferred.push([img,logo,item.poster])}
+    const img=document.createElement("img");img.alt="";img.hidden=true;img.className="channel-logo";logo.prepend(img);
+    logo.dataset.logoFor=itemKey(item);deferred.push([img,logo,item.poster||"",item]);
    }
    b.append(n,d);
   }
@@ -904,8 +1125,8 @@ function appendCards(items,end){
   const star=document.createElement("span");star.className="ch-star";star.textContent="★";star.hidden=!fav.has(itemKey(item));b.append(star);f.append(b);
  });
  channels.append(f);renderedCount=limit;
- for(const [img,art,url] of deferred){
-  if(posterObserver){art.dataset.poster=url;posterObserver.observe(art)}else queuePoster(img,url);
+ for(const [img,art,url,logo] of deferred){
+  if(posterObserver){art.dataset.poster=url;posterObserver.observe(art)}else queuePoster(img,url,logo);
  }
 }
 let scrollQueued=false;
@@ -930,7 +1151,7 @@ function favorites(){
  focus(channels.querySelector("button")||by("favorites"));
 }
 function toggleStar(){
- if(!current||current.demo)return;
+ if(!current)return;
  if(fav.has(itemKey(current)))fav.delete(itemKey(current));else fav.add(itemKey(current));
  viewCache=null;
  const row=channels.querySelector('[data-id="'+itemKey(current)+'"]');
@@ -1000,7 +1221,9 @@ const readCatalog=(owner,key)=>catalogStorage(owner,"readonly",(store,prefix,res
 });
 const writeCatalog=(owner,key,items)=>catalogStorage(owner,"readwrite",(store,prefix)=>store.put(items,prefix+key));
 const replaceCatalogs=(owner,fresh)=>catalogStorage(owner,"readwrite",(store,prefix)=>{
- store.delete(IDBKeyRange.bound(prefix,prefix+"\uffff"));
+ if(Object.keys(fresh).length){
+  store.delete(IDBKeyRange.bound(prefix+"episode:",prefix+"episode:\uffff"));
+ }else store.delete(IDBKeyRange.bound(prefix,prefix+"\uffff"));
  for(const [key,items] of Object.entries(fresh))store.put(items,prefix+key);
 });
 function loadCatalog(owner,target,series,signal){
@@ -1141,13 +1364,13 @@ by("account-form").addEventListener("submit",e=>{
 by("reset").onclick=()=>{
  cancelRoute();
  if(activeController){activeController.abort();activeController=null}
- by("signin").disabled=false;if(config)void replaceCatalogs({...config,remember:true},{});forget();resetPresentation();stop();if(historyKey){try{localStorage.removeItem(historyKey);localStorage.removeItem(historyKey+":episodes")}catch{}}config=null;clearSession();viewCache=null;loadWatchHistory();lastLive=null;base="";catalogue=[];catalogues={};section="live";seriesItem=null;libraryBusy=false;libraryError="";if(libraryRequest){libraryRequest.abort();libraryRequest=null}fav=new Set();page=0;favoritesOnly=false;by("groups").value="";by("search").value="";HTMLFormElement.prototype.reset.call(by("account-form"));
- groups();list();renderAccountState();showStage("قنواتك في مكان واحد","ابدأ بإضافة اشتراكك، أو جرّب البث التجريبي.");status("انشال الاشتراك المحفوظ من الجهاز.",true);
+ by("signin").disabled=false;if(config)void replaceCatalogs({...config,remember:true},{});forget();resetPresentation();stop();if(historyKey){try{localStorage.removeItem(historyKey);localStorage.removeItem(historyKey+":episodes");localStorage.removeItem(historyKey+":ordering")}catch{}}config=null;clearSession();viewCache=null;loadWatchHistory();lastLive=null;base="";catalogue=[];catalogues={};section="live";seriesItem=null;libraryBusy=false;libraryError="";if(libraryRequest){libraryRequest.abort();libraryRequest=null}fav=new Set();page=0;favoritesOnly=false;by("groups").value="";by("search").value="";HTMLFormElement.prototype.reset.call(by("account-form"));
+ groups();list();renderAccountState();showStage("قنواتك في مكان واحد","أضف اشتراكك من المزوّد لعرض القنوات.");status("انشال الاشتراك المحفوظ من الجهاز.",true);
 };
 by("allow-http").onchange=renderAccountState;
 by("home").onclick=goHome;for(const tile of document.querySelectorAll("[data-pick]"))tile.addEventListener("click",()=>openLibrary(tile.dataset.pick));
 by("browse").onclick=liveShortcut;by("movies").onclick=()=>openLibrary("movies");by("series").onclick=()=>openLibrary("series");by("back-series").onclick=backToSeries;by("favorites").onclick=favorites;by("close").onclick=closeSources;
-by("demo").onclick=()=>selectChannel(demo);by("demo-sign").onclick=()=>{closeSources();selectChannel(demo)};by("play").onclick=()=>{if(current&&(video.hidden||!video.getAttribute("src")))selectChannel(current);else togglePlay()};by("star").onclick=toggleStar;
+by("play").onclick=()=>{if(current&&(video.hidden||!video.getAttribute("src")))selectChannel(current);else togglePlay()};by("star").onclick=toggleStar;
 function leaveTheater(){
  const origin=playTheaterOrigin;playTheaterOrigin=null;theater(false);
  const row=origin?[...channels.querySelectorAll("button[data-id]")].find(b=>b.dataset.id===origin):null;
@@ -1321,6 +1544,7 @@ function restoreEpisodeSpot(){
  return true;
 }
 function backOne(){
+ if(orderDrag){finishListMove(false);return true}
  if(endTvEdit(true))return true;
  if(!resumePanel.hidden){closeResumePage();return true}
  if(category.open){
@@ -1578,19 +1802,28 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)void syncI
 void syncInternetClock();
 
 const intro=by("flix-intro"),introSound=by("flix-intro-sound");
-let introTimer=0,introAudioURL="";
-function playIntroSound(){
+const introSoundHint=by("flix-sound-hint");
+let introTimer=0,introAudioURL="",introSoundBlocked=false;
+function playIntroSound(retry=false){
  try{
   const asset=introSound.dataset.sound;
-  if(asset.startsWith("wav64:")){
-   const raw=atob(asset.slice(6)),buf=new Uint8Array(raw.length);
-   for(let i=0;i<raw.length;i++)buf[i]=raw.charCodeAt(i);
-   introAudioURL=URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+  if(!introSound.getAttribute("src")){
+   if(asset.startsWith("wav64:")){
+    const raw=atob(asset.slice(6)),buf=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++)buf[i]=raw.charCodeAt(i);
+    introAudioURL=URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+   }
+   introSound.src=introAudioURL||asset;
+   introSound.volume=.62;
   }
-  introSound.src=introAudioURL||asset;
-  introSound.volume=.62;
   const played=introSound.play();
-  if(played?.catch)played.catch(()=>{});
+  if(played?.then)played.then(()=>{
+   introSoundBlocked=false;introSoundHint.hidden=true;
+  }).catch(error=>{
+   if(!intro.hidden&&error?.name==="NotAllowedError"&&!retry){
+    introSoundBlocked=true;introSoundHint.hidden=false;
+   }
+  });
  }catch{}
 }
 function stopIntroSound(){
@@ -1608,8 +1841,13 @@ function handleIntroKey(e){
  if(e.key==="Escape"||e.key==="BrowserBack"||e.keyCode===461){
   e.preventDefault();e.stopImmediatePropagation();
   if(!e.repeat)dismissIntro();
- }else if(dirs[e.key]||dirs[e.keyCode]||e.key==="Enter"||e.key===" "||colored[e.key]||colored[e.keyCode]){
+ }else if(dirs[e.key]||dirs[e.keyCode]||isRemoteOK(e)||e.key===" "||colored[e.key]||colored[e.keyCode]){
   e.preventDefault();e.stopImmediatePropagation();
+  if(isRemoteOK(e)&&!e.repeat&&introSoundBlocked){
+   introSoundBlocked=false;introSoundHint.hidden=true;
+   clearTimeout(introTimer);intro.classList.add("flix-intro-audio-retry");
+   introTimer=setTimeout(dismissIntro,1750);playIntroSound(true);
+  }
  }
 }
 if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)dismissIntro();
