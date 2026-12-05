@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.8";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.9";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -153,7 +153,7 @@ function paintSpot(item,loading=false){
  const info=spotInfo(item);
  by("spot-label").textContent=item?section==="episodes"?(seriesItem?.name||"المسلسل"):item.kind==="series"?"مسلسل":"فيلم":"مكتبة موجة";
  by("spot-title").textContent=item?.kind==="episode"?episodeLabel(item).title:item?.name||titles[section];
- const meta=[info.year,info.genre||item?.group,info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
+ const meta=[info.year,info.genre||(item?.group?groupName(item.group):""),info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
  by("spot-meta").textContent=meta;by("spot-meta").hidden=!meta;
  by("spot-plot").textContent=info.plot||(item?(loading?"جاري جلب النبذة…":"المزوّد ما أضاف نبذة لهذا العنوان."):"اختار عنوان من المكتبة لمعاينته.");
  by("spot-actions").hidden=!item;by("spot-more").hidden=!(info.plot||info.cast||info.director);
@@ -252,7 +252,7 @@ function paintPlayback(){
  const isFav=!!current&&fav.has(itemKey(current));
  by("star").disabled=!current||!!current.demo;
  by("star").setAttribute("aria-pressed",String(isFav));by("star").textContent=isFav?"★":"☆";
- by("track").textContent=current?.name||"اختار قناة";by("track-group").textContent=current?.group||"المشغّل";
+ by("track").textContent=current?.name||"اختار قناة";by("track-group").textContent=current?.group?groupName(current.group):"المشغّل";
  for(const row of channels.querySelectorAll("button[data-id]")){
   if(current&&row.dataset.id===itemKey(current))row.setAttribute("aria-current","true");else row.removeAttribute("aria-current");
  }
@@ -309,6 +309,50 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden)saveProgres
 window.addEventListener("pagehide",()=>saveProgress(true,video.ended));
 by("seek").addEventListener("input",()=>{if(Number.isFinite(video.duration)){resumeSeek=null;video.currentTime=video.duration*Number(by("seek").value)/1000}});
 function normalize(value){return String(value).normalize("NFKC").replace(/[\u064B-\u065Fـ]/g,"").replace(/[أإآ]/g,"ا").toLowerCase().trim()}
+const groupLabels=new Map();
+const exactGroups={
+ "AL SHARAWY":"الشعراوي","AL SHAARAWY":"الشعراوي","FAWAZEER RAMADEN":"فوازير رمضان","FAWAZEER RAMADAN":"فوازير رمضان",
+ "INDIA CAMERA":"الكاميرا الهندية","QURAN KAREEM":"القرآن الكريم","BEIN SPORTS":"beIN الرياضية","NEWS":"الأخبار",
+ "RECENTLY ADDED":"المضافة حديثًا","ALL":"الكل","FAVORITES":"المفضلة","FAVOURITES":"المفضلة"
+};
+const groupWords={
+ ALGERIA:"جزائرية",ALGERIAN:"جزائرية",JORDAN:"أردنية",JORDANIAN:"أردنية",EGYPT:"مصرية",EGYPTIAN:"مصرية",ARABIC:"عربية",
+ ENGLISH:"إنجليزية",ASIAN:"آسيوية",ASIA:"آسيوية",TURKEY:"تركية",TURKISH:"تركية",SYRIA:"سورية",SYRIAN:"سورية",
+ IRAQ:"عراقية",IRAQI:"عراقية",LEBANON:"لبنانية",LEBANESE:"لبنانية",MOROCCO:"مغربية",MOROCCAN:"مغربية",
+ TUNISIA:"تونسية",TUNISIAN:"تونسية",GULF:"خليجية",KHALIJI:"خليجية",SAUDI:"سعودية",SAUDIA:"سعودية",
+ INDIA:"هندية",INDIAN:"هندية",PAKISTAN:"باكستانية",PAKISTANI:"باكستانية",IRAN:"إيرانية",IRANIAN:"إيرانية",
+ KOREAN:"كورية",KOREA:"كورية",CHINA:"صينية",CHINESE:"صينية",JAPAN:"يابانية",JAPANESE:"يابانية",
+ FRANCE:"فرنسية",FRENCH:"فرنسية",GERMANY:"ألمانية",GERMAN:"ألمانية",ITALIAN:"إيطالية",ITALY:"إيطالية",
+ SPAIN:"إسبانية",SPANISH:"إسبانية",RUSSIA:"روسية",RUSSIAN:"روسية",LATINO:"لاتينية",
+ FOREIGN:"أجنبية",INTERNATIONAL:"عالمية",CLASSIC:"كلاسيكية",CLASSICS:"كلاسيكية",ISLAMIC:"إسلامية",
+ HISTORICAL:"تاريخية",HISTORY:"تاريخية",DOCUMENTARY:"وثائقية",DOCUMENTARIES:"وثائقية",COMEDY:"كوميدية",
+ ACTION:"أكشن",DRAMA:"دراما",HORROR:"رعب",ROMANCE:"رومانسية",FAMILY:"عائلية",KIDS:"أطفال",CARTOON:"كرتون",
+ ANIME:"أنمي",RELIGIOUS:"دينية",SPORTS:"رياضية",NEWS:"إخبارية",COLLECTION:"مختارات",COLLECTIONS:"مختارات",
+ MIX:"متنوعة",MIXED:"متنوعة",NEW:"جديدة",LATEST:"حديثة",DUBBED:"مدبلجة",SUBBED:"مترجمة",SUB:"مترجمة",
+ CAM:"تصوير سينما"
+};
+function groupName(raw){
+ if(!raw)return "الكل";
+ if(groupLabels.has(raw))return groupLabels.get(raw);
+ const upper=raw.trim().toUpperCase();
+ let text=Object.prototype.hasOwnProperty.call(exactGroups,upper)?exactGroups[upper]:"";
+ if(!text){
+  const rest=upper.replace(/\b(?:MULTI?|MULT)(?:I)?[ _-]+SUB(?:TITLES?)?\b/g,"MULTISUB")
+    .replace(/\b(?:TV SERIES|SERIES TV|TV SHOWS)\b/g,"SERIES")
+    .replace(/\b(?:TV PROGRAMS|PROGRAMS TV)\b/g,"PROGRAMS");
+  const words=rest.split(/[^A-Z0-9+]+/).filter(Boolean);
+  const types={MOVIE:"أفلام",MOVIES:"أفلام",FILM:"أفلام",FILMS:"أفلام",SERIES:"مسلسلات",PROGRAM:"برامج",PROGRAMS:"برامج",CHANNEL:"قنوات",CHANNELS:"قنوات",COURSE:"دورات",COURSES:"دورات",COURESE:"دورات",COURS:"دورات"};
+  const services={APPLE:"Apple TV",NETFLIX:"Netflix",DISNEY:"Disney",AMAZON:"Amazon",PRIME:"Prime",HBO:"HBO",SHAHID:"شاهد"};
+  const type=words.find(w=>Object.prototype.hasOwnProperty.call(types,w));
+  const known=w=>Object.prototype.hasOwnProperty.call(groupWords,w)||Object.prototype.hasOwnProperty.call(types,w)||Object.prototype.hasOwnProperty.call(services,w)||/^(?:MULTISUB|TV|VOD|4K|8K|FHD|UHD|HD|SD|VIP|19\d{2}|20\d{2})$/.test(w);
+  if(words.length&&(type||words.some(w=>Object.prototype.hasOwnProperty.call(groupWords,w)))&&words.every(known)&&!/[^\x00-\x7F]/.test(raw)){
+   const descriptors=words.filter(w=>w!=="TV"&&!Object.prototype.hasOwnProperty.call(types,w)).map(w=>w==="MULTISUB"?"ترجمة متعددة":groupWords[w]||services[w]||w);
+   text=[type?types[type]:"",...new Set(descriptors)].filter(Boolean).join(" ");
+  }
+ }
+ if(groupLabels.size>=1000)groupLabels.clear();
+ groupLabels.set(raw,text||raw);return text||raw;
+}
 const recentOrder=new WeakMap();
 let groupStats=new Map();
 const category=by("category-dialog"),categoryList=by("category-options"),categoryQuery=by("category-query");
@@ -330,7 +374,7 @@ function groups(){
  el.add(new Option("الكل",""));
  groupStats=new Map();
  for(const item of catalogue)groupStats.set(item.group,(groupStats.get(item.group)||0)+1);
- const names=[...groupStats.keys()].sort((x,y)=>section==="episodes"?x.localeCompare(y,"ar",{numeric:true}):x.localeCompare(y,"ar"));
+ const names=[...groupStats.keys()].sort((x,y)=>section==="episodes"?x.localeCompare(y,"ar",{numeric:true}):groupName(x).localeCompare(groupName(y),"ar",{numeric:true}));
  for(const group of names)el.add(new Option(group,group));
  if(groupStats.has(val))el.value=val;
 }
@@ -339,7 +383,7 @@ function paintCategory(){
  categoryList.textContent="";categoryList.scrollTop=0;
  const options=[["",catalogue.length],...[...by("groups").options].slice(1).map(o=>[o.value,groupStats.get(o.value)])];
  for(const [name,count] of options){
-  const label=name||"الكل";if(q&&!normalize(label).includes(q))continue;
+  const label=groupName(name);if(q&&!normalize(label).includes(q)&&!normalize(name).includes(q))continue;
   const button=document.createElement("button"),text=document.createElement("span"),n=document.createElement("small");
   button.className="category-row";button.type="button";button.dataset.group=name;button.setAttribute("aria-pressed",String(selected===name));
   text.textContent=label;n.textContent=number.format(count||0);
@@ -386,7 +430,7 @@ function list(){
  for(const [name,id] of [["live","browse"],["movies","movies"],["series","series"]])by(id).setAttribute("aria-pressed",String(section===name||(section==="episodes"&&name==="series")));
  const search=by("search"),label=section==="live"?"ابحث عن قناة":section==="episodes"?"ابحث عن حلقة":"ابحث عن عنوان";
  search.placeholder=label;search.setAttribute("aria-label",label);by("group-label").textContent=section==="episodes"?"الموسم":"التصنيفات";
- by("current-group").textContent=by("groups").value||"الكل";
+ by("current-group").textContent=groupName(by("groups").value);
  const order=by("catalog-order");order.hidden=!inGrid()||!!by("groups").value||!catalogue.length;
  if(!order.hidden)order.textContent=newestCatalog().hasDates?"الأحدث أولًا":"ترتيب المزوّد";
  by("favorites").setAttribute("aria-pressed",String(favoritesOnly));
@@ -407,7 +451,7 @@ function list(){
   const b=document.createElement("button");b.type="button";b.className="channel";b.dataset.id=itemKey(item);renderedItems.set(b.dataset.id,item);
   if(current&&itemKey(item)===itemKey(current))b.setAttribute("aria-current","true");
   const n=document.createElement("span");n.className="ch-index";n.textContent=number.format(page*pageSize+i+1);
-  const d=document.createElement("div"),name=document.createElement("strong"),g=document.createElement("small");name.textContent=item.name;g.textContent=item.group;d.className="ch-copy";d.append(name,g);
+  const d=document.createElement("div"),name=document.createElement("strong"),g=document.createElement("small");name.textContent=item.name;g.textContent=groupName(item.group);d.className="ch-copy";d.append(name,g);
   if(item.kind==="episode"){
    const label=episodeLabel(item);
    n.textContent="▶";n.setAttribute("aria-hidden","true");
