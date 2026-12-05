@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.0";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.1";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -352,7 +352,9 @@ function showHUD(){
 }
 function theater(enabled){
  document.body.classList.toggle("theater",enabled);document.body.classList.remove("hud-quiet");
- by("wide").setAttribute("aria-pressed",String(enabled));by("wide").setAttribute("aria-label",enabled?"خروج من ملء الشاشة":"ملء الشاشة");
+ const caption=enabled?"خروج من ملء الشاشة":"ملء الشاشة";
+ by("wide").setAttribute("aria-pressed",String(enabled));by("wide").setAttribute("aria-label",caption);
+ by("wide").title=caption;by("wide-caption").textContent=enabled?"تصغير":"ملء الشاشة";
  clearTimeout(hudTimer);if(enabled){focus(by("wide"));showHUD()}
 }
 function showLibrary(){by("home-screen").hidden=true;by("library-layout").hidden=false}
