@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.9";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.10";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -743,7 +743,20 @@ document.addEventListener("keydown",e=>{
   if(backOne()){e.preventDefault();syncBackGuard();return}
  }
  const dir=dirs[e.key]||dirs[e.keyCode];
- if(!dir||(document.activeElement.tagName==="INPUT"&&document.activeElement.type!=="checkbox"&&(dir==="left"||dir==="right")))return;
+ if(!dir)return;
+ const active=document.activeElement,search=by("search"),categoryToggle=by("category-toggle"),videoSurface=by("video-surface"),spot=by("spot-open");
+ if(dir==="left"&&active===search){
+  const rtl=getComputedStyle(search).direction==="rtl";
+  const atEdge=!search.value||(search.selectionStart===search.selectionEnd&&search.selectionEnd===(rtl?search.value.length:0));
+  if(atEdge){e.preventDefault();focus(categoryToggle);return}
+ }
+ if(dir==="right"&&active===categoryToggle){e.preventDefault();focus(search);return}
+ if(dir==="left"&&active===categoryToggle){
+  const target=!videoSurface.hidden?videoSurface:spot.getClientRects().length?spot:null;
+  if(target){e.preventDefault();returnCard=categoryToggle;focus(target);return}
+ }
+ if(dir==="left"&&category.open&&active===categoryQuery&&!categoryQuery.value){e.preventDefault();focus(by("category-close"));return}
+ if(active?.tagName==="INPUT"&&active.type!=="checkbox"&&(dir==="left"||dir==="right"))return;
  e.preventDefault();move(dir);
 });
 const updatePanel=by("update-dialog"),settingsPanel=by("settings-dialog");
