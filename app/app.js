@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.9";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.10";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -9,6 +9,7 @@ const demo={id:"demo",name:"اختبار الفيديو المدمج",group:"ت�
 const sample="./preview.mp4";
 const number=new Intl.NumberFormat("ar-JO",{useGrouping:false});
 const packaged=location.protocol==="file:";
+document.body.classList.toggle("tv-package",packaged);
 const tvFields=new Map();
 let editingField=null,keyboardSeen=false,keyboardClose=0;
 function paintTvField(field){
@@ -60,11 +61,11 @@ function initTvFields(){
 }
 let section="live",catalogues={},seriesItem=null,libraryRequest=null,libraryBusy=false,libraryError="",hudTimer=0,lastLive=null;
 let config=null, catalogue=[], fav=new Set(), page=0, favoritesOnly=false,current=null,activeController=null,statusTimer=0,format="m3u8",base="";
-let routeTarget=null,routeVideoTimer=0,warmTimer=0,warmSeriesRequest=null;
+let routeTarget=null,routeVideoTimer=0,manualRefresh=null;
 let playTheaterOrigin=null;
 let episodeReturn=null,sessionReady=false,sessionRequest=null,sessionAbort=null,searchTimer=0;
 function clearSession(){
- clearTimeout(warmTimer);warmSeriesRequest?.controller.abort();warmSeriesRequest=null;
+ if(manualRefresh){manualRefresh.abort();manualRefresh=null}
  if(sessionAbort)sessionAbort.abort();
  sessionAbort=null;sessionRequest=null;sessionReady=false;
 }
@@ -76,7 +77,7 @@ function ensureSession(){
  const pending=(async()=>{
   const data=await api.authenticate(active,c.signal);
   if(config!==active||sessionAbort!==c)throw new DOMException("cancelled","AbortError");
-  base=data.base;format=data.format;sessionReady=true;
+  base=data.base;format=data.format;sessionReady=true;save();
  })();
  sessionRequest=pending;
  void pending.catch(()=>{}).finally(()=>{
@@ -277,6 +278,10 @@ function requestCover(url){
  if(!covers.has(url)){
   covers.set(url,(async()=>{
    if(/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(url))return url;
+   const owner=config,generation=cacheGeneration,slot=artSlot(url);
+   const cached=owner?.remember?await readCatalog(owner,slot):null;
+   if(cached?.url===url&&typeof cached.source==="string"&&cached.source.startsWith("data:image/"))return cached.source;
+   if(owner!==config)return "";
    const c=new AbortController(),timer=setTimeout(()=>c.abort(),9000);
    try{
     const res=await fetch(url,{signal:c.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
@@ -295,7 +300,9 @@ function requestCover(url){
      else return "";
     }
     if(blob.type!==type)blob=new Blob([blob],{type});
-    return await new Promise(resolve=>{const r=new FileReader();r.onerror=()=>resolve("");r.onload=()=>resolve(String(r.result||""));r.readAsDataURL(blob)});
+    const source=await new Promise(resolve=>{const r=new FileReader();r.onerror=()=>resolve("");r.onload=()=>resolve(String(r.result||""));r.readAsDataURL(blob)});
+    if(owner===config&&generation===cacheGeneration&&source&&blob.size<=220000)void writeCatalog(owner,slot,{url,source});
+    return source;
    }catch{return ""}
    finally{clearTimeout(timer)}
   })());
@@ -330,7 +337,7 @@ function paintSpot(item,loading=false){
  const meta=[info.year,naturalGenre(info.genre)||(item?.group?groupName(item.group):""),info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
  by("spot-meta").textContent=meta;by("spot-meta").hidden=!meta;
  by("spot-plot").textContent=info.plot||(item?(loading?"جاري جلب النبذة…":"المزوّد ما أضاف نبذة لهذا العنوان."):"اختار عنوان من المكتبة لمعاينته.");
- by("spot-actions").hidden=!item;by("spot-more").hidden=!(info.plot||info.cast||info.director);
+ by("spot-actions").hidden=!item;by("spot-more").hidden=!(info.plot||info.cast||info.director||item?.kind==="movie"||item?.kind==="series");
  setCover(by("spot-img"),info.backdrop||spotInfo(seriesItem).backdrop||seriesItem?.poster||info.poster||"");
  if(item){
   by("spot-open").textContent=item.kind==="series"?"عرض الحلقات ‹":"▶ تشغيل";
@@ -340,23 +347,21 @@ function paintSpot(item,loading=false){
  }
 }
 function choosePreview(item){
- if(item===highlighted){if(!current)paintSpot(item,!!detailRequest||!!detailTimer);return}
- cancelDetails();highlighted=item;
- if(current&&inVOD())return;
- const need=item&&config&&(item.kind==="movie"||item.kind==="series")&&(!item.plot||!item.poster||!item.backdrop)&&!descriptions.has(itemKey(item));
- paintSpot(item,!!need);if(!need)return;
- detailTimer=setTimeout(async()=>{
-  detailTimer=0;const c=new AbortController();detailRequest=c;
-  const timeout=setTimeout(()=>c.abort(),6500);
-  let info=null;try{info=await api.details(config,item,c.signal)}catch{}
-  finally{clearTimeout(timeout)}
-  if(detailRequest!==c)return;
-  detailRequest=null;descriptions.set(itemKey(item),info||{});trimCache(descriptions,95);
-  if(item===highlighted){paintSpot(item);
-   const row=[...channels.querySelectorAll("button[data-id]")].find(b=>b.dataset.id===itemKey(item));
-   const img=row?.querySelector("img");if(img&&!item.poster&&info?.poster){item.poster=info.poster;setCover(img,info.poster)}
-  }
- },260);
+ if(item===highlighted&&item)return;
+ highlighted=item;
+ if(!current)paintSpot(item);
+}
+async function loadSynopsis(item){
+ const existing=spotInfo(item),key=itemKey(item);
+ if(!config||existing.plot||descriptions.has(key)||!["movie","series"].includes(item?.kind))return existing;
+ const active=config,c=new AbortController();
+ const timer=setTimeout(()=>c.abort(),6500);
+ try{
+  const info=await api.details(active,item,c.signal);
+  if(config===active){descriptions.set(key,info);trimCache(descriptions,95)}
+ }catch{}
+ finally{clearTimeout(timer)}
+ return spotInfo(item);
 }
 function openItem(item){
  if(!item)return;
@@ -388,7 +393,7 @@ const read=()=>{try{return JSON.parse(localStorage.getItem(storage))}catch{retur
 function forget(){try{localStorage.removeItem(storage)}catch{}}
 function save(){
  if(!config?.remember)return;
- try{localStorage.setItem(storage,JSON.stringify({config,favorites:[...fav].slice(0,15000),last:lastLive}))}
+ try{localStorage.setItem(storage,JSON.stringify({config,favorites:[...fav].slice(0,15000),last:lastLive,format}))}
  catch{status("ما قدرنا نحفظ الاشتراك محليًا.")}
 }
 function status(text="",modal=false){by(modal?"source-status":"status").textContent=text}
@@ -924,20 +929,73 @@ function cancelRoute(){
  if(libraryRequest){libraryRequest.abort();libraryRequest=null}
  routeTarget=null;routeIndicator(null);
 }
-function warmSeriesAfterLive(){
- if(!config||warmSeriesRequest||catalogues.series)return;
- clearTimeout(warmTimer);
- warmTimer=setTimeout(()=>{
-  if(!config||section!=="live"||document.hidden||document.querySelector("dialog[open]")||catalogues.series||libraryRequest||warmSeriesRequest)return;
-  const active=config,controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),12000);
-  const promise=api.library(active,"series",controller.signal).then(items=>{
-   if(config===active&&!controller.signal.aborted)catalogues.series=items;
-   return items;
-  });
-  const slot={active,controller,promise};warmSeriesRequest=slot;
-  void promise.catch(()=>{}).finally(()=>{clearTimeout(timer);if(warmSeriesRequest===slot)warmSeriesRequest=null});
- },300);
+let cacheDatabase=null,cacheGeneration=0;
+function catalogDb(){
+ if(!cacheDatabase)cacheDatabase=new Promise(resolve=>{
+  try{
+   const request=indexedDB.open("mawja-catalog-cache-v1",1);
+   request.onupgradeneeded=()=>request.result.createObjectStore("catalogs");
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=request.onblocked=()=>resolve(null);
+  }catch{resolve(null)}
+ });
+ return cacheDatabase;
+}
+function catalogScope(owner){return localScope(owner)+":catalog:"}
+function artSlot(url){
+ let hash=2166136261;
+ for(let i=0;i<url.length;i++)hash=Math.imul(hash^url.charCodeAt(i),16777619);
+ return "art:"+((hash>>>0)%128);
+}
+async function catalogStorage(owner,mode,operation){
+ if(!owner?.remember)return null;
+ const db=await catalogDb();
+ if(!db)return null;
+ return new Promise(resolve=>{
+  try{
+   let value=null;
+   const tx=db.transaction("catalogs",mode);
+   tx.oncomplete=()=>resolve(value);tx.onerror=tx.onabort=()=>resolve(null);
+   operation(tx.objectStore("catalogs"),catalogScope(owner),v=>{value=v});
+  }catch{resolve(null)}
+ });
+}
+const readCatalog=(owner,key)=>catalogStorage(owner,"readonly",(store,prefix,result)=>{
+ const request=store.get(prefix+key);request.onsuccess=()=>result(request.result);
+});
+const writeCatalog=(owner,key,items)=>catalogStorage(owner,"readwrite",(store,prefix)=>store.put(items,prefix+key));
+const replaceCatalogs=(owner,fresh)=>catalogStorage(owner,"readwrite",(store,prefix)=>{
+ store.delete(IDBKeyRange.bound(prefix,prefix+"\uffff"));
+ for(const [key,items] of Object.entries(fresh))store.put(items,prefix+key);
+});
+function loadCatalog(owner,target,series,signal){
+ return target==="live"?api.live(owner,signal):target==="episodes"?api.episodes(owner,series,signal):api.library(owner,target,signal);
+}
+async function refreshCatalogs(){
+ const control=by("settings-catalogs"),note=by("catalog-refresh-status");
+ if(manualRefresh)return;
+ const owner=config;
+ if(!owner){note.textContent="أضف اشتراكك أولًا.";return}
+ const ac=new AbortController();manualRefresh=ac;control.disabled=true;note.textContent="جارٍ تحديث القنوات والأفلام والمسلسلات…";
+ const timer=setTimeout(()=>ac.abort(),25000);
+ try{
+  await ensureSession();
+  if(config!==owner||ac.signal.aborted)return;
+  const sections=["live","movies","series"];
+  const fresh=Object.fromEntries(await Promise.all(sections.map(async key=>[key,key==="live"&&!format?[]:await loadCatalog(owner,key,null,ac.signal)])));
+  if(config!==owner||ac.signal.aborted)return;
+  cancelRoute();cacheGeneration++;catalogues=fresh;episodeCache.clear();descriptions.clear();covers.clear();
+  const persisted=replaceCatalogs(owner,fresh);
+  if(!by("library-layout").hidden&&section!=="episodes"){
+   const scroll=channels.scrollTop,group=by("groups").value;
+   catalogue=fresh[section];viewCache=null;groups();
+   if(Array.from(by("groups").options).some(o=>o.value===group))by("groups").value=group;
+   list();channels.scrollTop=scroll;
+  }
+  await persisted;
+  if(config===owner&&manualRefresh===ac)note.textContent="تحدّثت القوائم. حلقات كل مسلسل بتتحدّث لما تفتحه.";
+ }catch{if(config===owner)note.textContent="ما قدرنا نحدّث القوائم. النسخة المحفوظة زي ما هي."}
+ finally{clearTimeout(timer);if(manualRefresh===ac){manualRefresh=null;control.disabled=false}}
 }
 function releaseVideoAfterPaint(){
  const source=video.getAttribute("src");if(!source)return;
@@ -959,7 +1017,7 @@ function commitLibrary(target,series,items){
  theater(false);showLibrary();libraryRender();restoreLivePreview();
  if(changed){paintPlayback();paintSeek();status("");releaseVideoAfterPaint()}
  if(!document.querySelector("dialog[open]"))browse();
- if(target==="live")warmSeriesAfterLive();
+
 }
 async function openLibrary(target,series=null,fromResume=false){
  if(!fromResume)resumeIntent++;
@@ -967,28 +1025,31 @@ async function openLibrary(target,series=null,fromResume=false){
  if(!config){openSources();return}
  cancelRoute();
  if(target!=="episodes"&&Object.prototype.hasOwnProperty.call(catalogues,target)){
+  if(section===target&&catalogue===catalogues[target]&&!seriesItem){if(!document.querySelector("dialog[open]"))browse();return}
   commitLibrary(target,series,catalogues[target]);return;
  }
  const cached=target==="episodes"?episodeCache.get(series?.id):null;
- if(cached&&Date.now()-cached.at<300000){commitLibrary(target,series,cached.items);return}
- const ac=new AbortController(),owner=config;
+ if(cached){commitLibrary(target,series,cached.items);return}
+ const ac=new AbortController(),owner=config,generation=cacheGeneration;
+ const key=target==="episodes"?"episode:"+series.id:target;
  libraryRequest=ac;routeTarget=target;
- routeIndicator(target,"جارٍ تجهيز "+titles[target]+"…");
  syncBackGuard();
  const timeout=setTimeout(()=>ac.abort(),20000);
+ const valid=()=>libraryRequest===ac&&!ac.signal.aborted&&config===owner&&generation===cacheGeneration;
  try{
-  await ensureSession();
-  if(libraryRequest!==ac||ac.signal.aborted)return;
-  if(target==="live"&&!format)throw Error("المزوّد ما يدعم بث القنوات بصيغة متوافقة.");
-  let items;
-  if(target==="series"&&warmSeriesRequest?.active===owner){
-   try{items=await warmSeriesRequest.promise}catch{}
+  let items=await readCatalog(owner,key);
+  if(!valid())return;
+  if(!Array.isArray(items)){
+   routeIndicator(target,"جارٍ تحميل "+titles[target]+" لأول مرة…");
+   await ensureSession();
+   if(!valid())return;
+   if(target==="live"&&!format)throw Error("المزوّد ما يدعم بث القنوات بصيغة متوافقة.");
+   items=await loadCatalog(owner,target,series,ac.signal);
+   if(!valid())return;
+   void writeCatalog(owner,key,items);
   }
-  if(libraryRequest!==ac||ac.signal.aborted)return;
-  if(!items)items=target==="live"?await api.live(owner,ac.signal):target==="episodes"?await api.episodes(owner,series,ac.signal):await api.library(owner,target,ac.signal);
-  if(libraryRequest!==ac||ac.signal.aborted||config!==owner)return;
   if(target!=="episodes")catalogues[target]=items;
-  else{episodeCache.set(series.id,{items,at:Date.now()});trimCache(episodeCache,12)}
+  else episodeCache.set(series.id,{items});
   commitLibrary(target,series,items);
  }catch(e){
   if(libraryRequest===ac){
@@ -1004,7 +1065,7 @@ async function openLibrary(target,series=null,fromResume=false){
  }
 }
 function liveShortcut(){
- if(section==="live"&&config&&Object.prototype.hasOwnProperty.call(catalogues,"live")){cancelRoute();browse();warmSeriesAfterLive()}
+ if(section==="live"&&config&&Object.prototype.hasOwnProperty.call(catalogues,"live")){cancelRoute();browse()}
  else if(routeTarget!=="live")void openLibrary("live");
 }
 for(const name of ["pointermove","pointerdown"])document.addEventListener(name,showHUD,{passive:true});
@@ -1027,7 +1088,7 @@ async function signin(proposed){
   clearSession();resetPresentation();stop();fav=new Set();lastLive=null;viewCache=null;
   config={...proposed,server:result.base};loadWatchHistory();base=result.base;format=result.format;sessionReady=true;
   catalogue=[];catalogues={};section="live";seriesItem=null;libraryBusy=false;libraryError="";
-  if(!config.remember)forget();
+  if(!config.remember){void replaceCatalogs({...config,remember:true},{});forget()}
   by("search").value="";by("groups").value="";favoritesOnly=false;page=0;
   save();renderAccountState();status("");
   settingsFrom="";if(panel.open)closeSources();goHome();
@@ -1045,7 +1106,7 @@ by("account-form").addEventListener("submit",e=>{
 by("reset").onclick=()=>{
  cancelRoute();
  if(activeController){activeController.abort();activeController=null}
- by("signin").disabled=false;forget();resetPresentation();stop();if(historyKey){try{localStorage.removeItem(historyKey);localStorage.removeItem(historyKey+":episodes")}catch{}}config=null;clearSession();viewCache=null;loadWatchHistory();lastLive=null;base="";catalogue=[];catalogues={};section="live";seriesItem=null;libraryBusy=false;libraryError="";if(libraryRequest){libraryRequest.abort();libraryRequest=null}fav=new Set();page=0;favoritesOnly=false;by("groups").value="";by("search").value="";HTMLFormElement.prototype.reset.call(by("account-form"));
+ by("signin").disabled=false;if(config)void replaceCatalogs({...config,remember:true},{});forget();resetPresentation();stop();if(historyKey){try{localStorage.removeItem(historyKey);localStorage.removeItem(historyKey+":episodes")}catch{}}config=null;clearSession();viewCache=null;loadWatchHistory();lastLive=null;base="";catalogue=[];catalogues={};section="live";seriesItem=null;libraryBusy=false;libraryError="";if(libraryRequest){libraryRequest.abort();libraryRequest=null}fav=new Set();page=0;favoritesOnly=false;by("groups").value="";by("search").value="";HTMLFormElement.prototype.reset.call(by("account-form"));
  groups();list();renderAccountState();showStage("قنواتك في مكان واحد","ابدأ بإضافة اشتراكك، أو جرّب البث التجريبي.");status("انشال الاشتراك المحفوظ من الجهاز.",true);
 };
 by("allow-http").onchange=renderAccountState;
@@ -1068,12 +1129,15 @@ for(const [id,delta] of [["episode-prev",-1],["episode-next",1]])by(id).onclick=
  if(by(id).disabled)focus(by("play"));
 };
 by("restart").onclick=()=>{if(watchable(current)){selectChannel(current,true);showHUD()}};
-by("spot-more").onclick=()=>{
- const info=spotInfo(highlighted),d=by("synopsis");
+by("spot-more").onclick=async()=>{
+ const item=highlighted,d=by("synopsis");
  by("synopsis-title").textContent=channelName(highlighted)||"التفاصيل";
- by("synopsis-text").textContent=info.plot||"";
- for(const field of ["director","cast"]){const el=by("synopsis-"+field);el.hidden=!info[field];el.textContent=(field==="director"?"الإخراج: ":"البطولة: ")+(info[field]||"")}
+ by("synopsis-text").textContent="جارٍ جلب النبذة…";
+ for(const field of ["director","cast"])by("synopsis-"+field).hidden=true;
  if(!d.open)d.showModal();focus(by("synopsis-close"));
+ const info=await loadSynopsis(item);if(!d.open||highlighted!==item)return;
+ by("synopsis-text").textContent=info.plot||"المزوّد ما أضاف نبذة لهذا العنوان.";
+ for(const field of ["director","cast"]){const el=by("synopsis-"+field);el.hidden=!info[field];el.textContent=(field==="director"?"الإخراج: ":"البطولة: ")+(info[field]||"")}
 };
 by("synopsis-close").onclick=()=>by("synopsis").close();
 by("synopsis").addEventListener("close",()=>focus(by("spot-more")));
@@ -1321,7 +1385,8 @@ async function checkFreshVersion(){
 const updatePanel=by("update-dialog"),settingsPanel=by("settings-dialog");
 let currentOffer=null;
 by("version").textContent=version;
-by("settings").onclick=()=>{if(!settingsPanel.open)settingsPanel.showModal();focus(by("settings-account"))};
+by("settings").onclick=()=>{if(!settingsPanel.open)settingsPanel.showModal();if(!manualRefresh)by("settings-catalogs").disabled=false;focus(by("settings-account"))};
+by("settings-catalogs").onclick=refreshCatalogs;
 by("settings-close").onclick=()=>settingsPanel.close();
 settingsPanel.addEventListener("close",()=>{if(!panel.open&&!updatePanel.open)focus(by("settings"))});
 by("settings-account").onclick=()=>{settingsFrom="settings-account";settingsPanel.close();openSources()};
@@ -1408,6 +1473,7 @@ if(remembered?.config?.remember){
  const cfg=remembered.config;
  try{
   const allowHttp=packaged&&!!cfg.allowHttp;
+  if(remembered.format==="ts"||remembered.format==="m3u8")format=remembered.format;
   config={...cfg,allowHttp,server:api.serverURL(cfg.server,allowHttp).href};base=config.server;
   by("profile").value=cfg.name||"";by("username").value=cfg.user||"";by("server").value=cfg.server||"";
   by("remember").checked=true;by("allow-http").checked=allowHttp;

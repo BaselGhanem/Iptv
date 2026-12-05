@@ -433,3 +433,6 @@ body .home-tile:focus svg{opacity:1}
 .watch-mark>progress::-moz-progress-bar{background:#8be4ca;border-radius:1em}
 .poster-layout .watch-mark>small,.episode-layout .watch-mark>small{color:#a8ecd7;font-family:Almarai,Cairo,Arial,sans-serif}
 @media(prefers-reduced-motion:reduce){.home-cards.glow-ready #home-glow{transition:none}}
+#catalog-refresh-status{margin:.6em 0 0;color:#afedd8;font-family:Almarai,Cairo,sans-serif}
+body.tv-package #cinema-bg::before{inset:0;animation-name:tv-aurora-drift}
+@keyframes tv-aurora-drift{from{transform:translate3d(-1%,0,0) scale(1.04)}to{transform:translate3d(1%,0,0) scale(1.04)}}
