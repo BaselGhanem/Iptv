@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.4";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.5";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -215,7 +215,11 @@ function neighborEpisode(delta){
  const pos=catalogue.findIndex(x=>itemKey(x)===itemKey(current));
  return pos<0?null:catalogue[pos+delta]||null;
 }
+function paintVideoFocus(){
+ by("video-surface").hidden=!current||video.hidden||document.body.classList.contains("theater");
+}
 function paintPlayback(){
+ paintVideoFocus();
  const running=!!current&&!video.paused&&!video.ended;
  by("play").disabled=!current;
  by("play").textContent=running?"Ⅱ":"▶";
@@ -268,7 +272,7 @@ for(const event of ["playing","pause","ended","waiting","error","durationchange"
   if(event==="pause")saveProgress(true,video.ended);
   if(event==="ended")saveProgress(true,true);
   if(event==="waiting"&&current)status("جارٍ تحميل البث…");
-  if(event==="error"&&current){clearTimeout(statusTimer);video.hidden=true;showStage("تعذّر تشغيل الفيديو",current.demo?"تعذّر تشغيل المقطع المدمج على هذا الجهاز.":"قائمة القنوات موجودة. جرّب قناة ثانية أو شيّك صيغة البث.");status("المشغّل لم يتمكّن من فتح مصدر الفيديو.")}
+  if(event==="error"&&current){clearTimeout(statusTimer);video.hidden=true;paintVideoFocus();showStage("تعذّر تشغيل الفيديو",current.demo?"تعذّر تشغيل المقطع المدمج على هذا الجهاز.":"قائمة القنوات موجودة. جرّب قناة ثانية أو شيّك صيغة البث.");status("المشغّل لم يتمكّن من فتح مصدر الفيديو.")}
  });
 }
 function stamp(seconds){const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")}
@@ -385,7 +389,7 @@ function theater(enabled){
  const caption=enabled?"خروج من ملء الشاشة":"ملء الشاشة";
  by("wide").setAttribute("aria-pressed",String(enabled));by("wide").setAttribute("aria-label",caption);
  by("wide").title=caption;by("wide-caption").textContent=enabled?"تصغير":"ملء الشاشة";
- clearTimeout(hudTimer);if(enabled){focus(by("wide"));showHUD()}
+ clearTimeout(hudTimer);paintVideoFocus();if(enabled){focus(by("wide"));showHUD()}
 }
 function showLibrary(){by("home-screen").hidden=true;by("library-layout").hidden=false}
 function goHome(){resumeIntent++;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;paintResumeShelf();focus(by("home-screen").querySelector("button"))}
@@ -464,7 +468,11 @@ by("allow-http").onchange=renderAccountState;
 by("home").onclick=goHome;for(const tile of document.querySelectorAll("[data-pick]"))tile.addEventListener("click",()=>openLibrary(tile.dataset.pick));
 by("browse").onclick=liveShortcut;by("movies").onclick=()=>openLibrary("movies");by("series").onclick=()=>openLibrary("series");by("back-series").onclick=backToSeries;by("favorites").onclick=favorites;by("sources").onclick=openSources;by("close").onclick=closeSources;
 by("demo").onclick=()=>selectChannel(demo);by("demo-sign").onclick=()=>{closeSources();selectChannel(demo)};by("play").onclick=()=>{if(current&&!video.getAttribute("src"))selectChannel(current);else togglePlay()};by("star").onclick=toggleStar;
-by("wide").onclick=()=>theater(!document.body.classList.contains("theater"));
+by("wide").onclick=()=>{
+ const enabled=!document.body.classList.contains("theater");theater(enabled);
+ if(!enabled&&!by("video-surface").hidden)focus(by("video-surface"));
+};
+by("video-surface").onclick=()=>{if(!by("video-surface").hidden)theater(true)};
 for(const [id,delta] of [["episode-prev",-1],["episode-next",1]])by(id).onclick=()=>{
  const item=neighborEpisode(delta);if(!item)return;
  choosePreview(item);selectChannel(item);showHUD();
@@ -501,10 +509,31 @@ channels.addEventListener("focusin",e=>{
  if(id)choosePreview(catalogue.find(x=>itemKey(x)===id));
 });
 channels.addEventListener("click",e=>{const id=e.target.closest("button[data-id]")?.dataset.id;if(id)openItem(catalogue.find(x=>itemKey(x)===id))});
+let returnCard=null;
+function sideNeighbor(from,direction){
+ if(!inGrid())return null;
+ const sibling=direction==="left"?from.nextElementSibling:from.previousElementSibling;
+ if(!sibling?.matches("button[data-id]"))return null;
+ const a=from.getBoundingClientRect(),b=sibling.getBoundingClientRect();
+ if(Math.abs(a.top-b.top)>3||(direction==="left"?b.left>=a.left:b.left<=a.left))return null;
+ return sibling;
+}
 function move(direction){
  const els=[...(document.querySelector("dialog[open]")||document).querySelectorAll("button:not(:disabled),input:not(:disabled),select,a[href]")].filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=="hidden");
  const active=document.activeElement;
  if(!els.includes(active)){focus(els[0]);return}
+ if(channels.contains(active)&&active.matches("button[data-id]")&&(direction==="left"||direction==="right")){
+  const beside=sideNeighbor(active,direction);if(beside){focus(beside);return}
+  const surface=by("video-surface");
+  if(direction==="left"&&!surface.hidden){returnCard=active;focus(surface);return}
+  if(direction==="left"&&by("spot-open").getClientRects().length){returnCard=active;focus(by("spot-open"));return}
+ }
+ if((active===by("video-surface")||active===by("spot-open"))&&direction==="right"){
+  const back=returnCard?.isConnected?returnCard:channels.querySelector('[aria-current=true]')||channels.querySelector('button[data-id]');
+  if(back){focus(back);return}
+ }
+ // This large focus target is reached through the library edge, not by geometric guesses.
+ if(active!==by("video-surface")){const at=els.indexOf(by("video-surface"));if(at>=0)els.splice(at,1)}
  if(active.classList.contains("channel")&&(direction==="up"||direction==="down")){
   if(inGrid()){
    const rows=[...channels.querySelectorAll("button[data-id]")],i=rows.indexOf(active);
@@ -542,7 +571,7 @@ function backOne(){
  if(by("update-dialog").open){by("update-dialog").close();return true}
  if(by("settings-dialog").open){by("settings-dialog").close();return true}
  if(panel.open){closeSources();return true}
- if(document.body.classList.contains("theater")){theater(false);focus(by("wide"));return true}
+ if(document.body.classList.contains("theater")){theater(false);focus(by("video-surface").hidden?by("wide"):by("video-surface"));return true}
  if(inVOD()&&current&&!by("library-layout").hidden){
   stop();paintSpot(highlighted);
   focus([...channels.querySelectorAll("button[data-id]")].find(b=>highlighted&&b.dataset.id===itemKey(highlighted))||channels.querySelector("button")||by("home"));return true
@@ -572,6 +601,7 @@ document.addEventListener("keydown",e=>{
  if(e.defaultPrevented||e.ctrlKey||e.metaKey)return;
  const quiet=document.body.classList.contains("hud-quiet");
  showHUD();
+ if(document.activeElement===by("video-surface")&&(e.key==="Enter"||e.key===" "||e.keyCode===13)){e.preventDefault();if(!e.repeat)by("video-surface").click();return}
  if(quiet&&(e.key==="Enter"||e.key===" "||e.keyCode===13)){e.preventDefault();return}
  const hot=colored[e.key]||colored[e.keyCode];
  if(hot){e.preventDefault();if(!e.repeat)hot();return}
