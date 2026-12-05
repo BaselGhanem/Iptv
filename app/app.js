@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.0";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.1";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -164,12 +164,25 @@ function resetPresentation(){clearTimeout(previewTimer);cancelDetails();highligh
 function requestCover(url){
  if(!covers.has(url)){
   covers.set(url,(async()=>{
+   if(/^data:image\/(?:png|jpeg|webp|gif);base64,/i.test(url))return url;
    const c=new AbortController(),timer=setTimeout(()=>c.abort(),9000);
    try{
     const res=await fetch(url,{signal:c.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
-    const type=(res.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
-    if(!res.ok||!["image/jpeg","image/png","image/webp","image/gif","image/avif"].includes(type)||Number(res.headers.get("content-length"))>2500000)return "";
-    const blob=await res.blob();if(!blob.size||blob.size>2500000)return "";
+    let type=(res.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+    if(type==="image/jpg")type="image/jpeg";
+    if(type==="image/x-png")type="image/png";
+    const types=["image/jpeg","image/png","image/webp","image/gif","image/avif"];
+    if(!res.ok||(!types.includes(type)&&type!==""&&type!=="application/octet-stream")||Number(res.headers.get("content-length"))>2500000)return "";
+    let blob=await res.blob();if(!blob.size||blob.size>2500000)return "";
+    if(!types.includes(type)){
+     const h=new Uint8Array(await blob.slice(0,12).arrayBuffer());
+     if(h[0]===137&&h[1]===80&&h[2]===78&&h[3]===71)type="image/png";
+     else if(h[0]===255&&h[1]===216&&h[2]===255)type="image/jpeg";
+     else if(h[0]===71&&h[1]===73&&h[2]===70)type="image/gif";
+     else if(String.fromCharCode(...h.slice(0,4))==="RIFF"&&String.fromCharCode(...h.slice(8,12))==="WEBP")type="image/webp";
+     else return "";
+    }
+    if(blob.type!==type)blob=new Blob([blob],{type});
     return await new Promise(resolve=>{const r=new FileReader();r.onerror=()=>resolve("");r.onload=()=>resolve(String(r.result||""));r.readAsDataURL(blob)});
    }catch{return ""}
    finally{clearTimeout(timer)}
@@ -311,7 +324,7 @@ function paintPlayback(){
  const isFav=!!current&&fav.has(itemKey(current));
  by("star").disabled=!current||!!current.demo;
  by("star").setAttribute("aria-pressed",String(isFav));by("star").textContent=isFav?"★":"☆";
- by("track").textContent=current?.name||"اختار قناة";by("track-group").textContent=current?.group?groupName(current.group):"المشغّل";
+ by("track").textContent=channelName(current)||"اختار قناة";by("track-group").textContent=current?.group?groupName(current.group):"المشغّل";
  for(const row of channels.querySelectorAll("button[data-id]")){
   if(current&&row.dataset.id===itemKey(current))row.setAttribute("aria-current","true");else row.removeAttribute("aria-current");
  }
@@ -423,10 +436,55 @@ function newestCatalog(){
  }
  return recentOrder.get(catalogue);
 }
+const localChannelNames=[
+ [/^(?:jordan tv|jordan television|jrtv|jordan)$/,"التلفزيون الأردني"],
+ [/^(?:al )?yarmo(?:u|o)?k(?: tv)?$/,"اليرموك"],
+ [/^(?:a one|a1|one)(?: tv)?$/,"وان الأردنية"],
+ [/^(?:al )?haqi(?:qa|qa[h]?) dawli(?:a|ya|ah)(?: tv)?$/,"الحقيقة الدولية"],
+ [/^(?:al )?jale(?:ya|ia)(?: tv)?$/,"الجالية"],
+ [/^(?:al ?mamlaka|mamlaka)(?: tv)?$/,"المملكة"],
+ [/^(?:amman tv|amman)$/,"عمان تي في"],
+ [/^atv$/,"إيه تي في"],
+ [/^kaifa(?: tv)?$/,"كيف"],
+ [/^(?:roya|ro ya)(?: tv)?$/,"رؤيا"],
+ [/^(?:roya|ro ya) news$/,"أخبار رؤيا"],
+ [/^(?:roya|ro ya) sham(?: tv)?$/,"رؤيا الشام"],
+ [/^sama(?: tv)?$/,"سما"],
+ [/^alordon alyoom(?: tv)?$/,"الأردن اليوم"],
+ [/^(?:al ?jazeera|jazeera)(?: arabic)?$/,"الجزيرة"],
+ [/^(?:al ?jazeera|jazeera) mubasher$/,"الجزيرة مباشر"],
+ [/^(?:al ?arabiya|arabiya)$/,"العربية"],
+ [/^(?:al ?hadath|hadath)$/,"الحدث"],
+ [/^(?:al ?quran al ?kareem|quran kareem)$/,"القرآن الكريم"],
+ [/^(?:al ?sunnah|sunna tv|sunnah tv)$/,"السنة النبوية"],
+ [/^(?:al ?sunnah|sunna tv|sunnah tv) madinah$/,"السنة النبوية من المدينة"],
+ [/^egypt quran kareem$/,"القرآن الكريم من مصر"],
+ [/^iqraa quran$/,"اقرأ قرآن"],
+ [/^(?:al ?majd|almajd) quran$/,"المجد للقرآن الكريم"],
+ [/^bahrain quran$/,"البحرين للقرآن الكريم"],
+ [/^makkah tv$/,"مكة تي في"],
+ [/^(?:al ?kass|alkass) (\d+)$/,"الكأس $1"],
+ [/^bein sports(?: premium)?( \d+)?$/,"بي إن سبورت$1"]
+];
+function channelName(item){
+ if(item?.kind!=="live")return item?.name||"";
+ if(item.localName!==undefined)return item.localName;
+ const original=item.name;
+ if(/[\u0600-\u06ff]/.test(original)){item.localName=original;return original}
+ const match=original.toLowerCase().replace(/[|:_-]+/g," ").replace(/\s+/g," ").trim();
+ const tags=match.match(/(?:\s+(?:uhd|fhd|h\.?d|sd|4k|8k|hevc|720p|1080p))+$|^$/)?.[0]||"";
+ const naked=tags?match.slice(0,-tags.length):match;
+ for(const [pattern,label] of localChannelNames){
+  for(const key of [naked,naked.replace(/^(?:(?:jo|jordan)\s+)+/,"")]){
+   if(pattern.test(key)){item.localName=key.replace(pattern,label)+(tags?" · "+tags.trim().toUpperCase():"");return item.localName}
+  }
+ }
+ item.localName=original;return original;
+}
 function visibleList(){
  const q=normalize(by("search").value),group=by("groups").value;
  const source=inGrid()&&!group?newestCatalog().items:catalogue;
- return source.filter(i=>(!favoritesOnly||fav.has(itemKey(i)))&&(!group||group===i.group)&&(!q||(i.searchName||(i.searchName=normalize(i.name))).includes(q)));
+ return source.filter(i=>(!favoritesOnly||fav.has(itemKey(i)))&&(!group||group===i.group)&&(!q||(i.searchName||(i.searchName=normalize(i.kind==="live"?i.name+" "+channelName(i):i.name))).includes(q)));
 }
 function groups(){
  const el=by("groups"),val=el.value;el.textContent="";
@@ -526,7 +584,7 @@ function list(){
   const b=document.createElement("button");b.type="button";b.className="channel";b.dataset.id=itemKey(item);renderedItems.set(b.dataset.id,item);
   if(current&&itemKey(item)===itemKey(current))b.setAttribute("aria-current","true");
   const n=document.createElement("span");n.className="ch-index";n.textContent=number.format(page*pageSize+i+1);
-  const d=document.createElement("div"),name=document.createElement("strong"),g=document.createElement("small");name.textContent=item.name;g.textContent=groupName(item.group);d.className="ch-copy";d.append(name,g);
+  const d=document.createElement("div"),name=document.createElement("strong"),g=document.createElement("small");name.textContent=channelName(item);g.textContent=groupName(item.group);d.className="ch-copy";d.append(name,g);
   if(item.kind==="episode"){
    const label=episodeLabel(item);
    n.textContent="▶";n.setAttribute("aria-hidden","true");
@@ -538,7 +596,15 @@ function list(){
    mark.className="poster-glyph";mark.setAttribute("aria-hidden","true");mark.textContent=item.kind==="movie"?"◇":"▤";
    art.append(mark,img);b.append(art,d);if(item.poster)deferred.push([img,art,item.poster]);
   }else {
-   if(item.kind==="live"&&item.poster){const img=document.createElement("img");img.alt="";img.hidden=true;img.className="channel-logo";const logo=document.createElement("span");logo.className="logo-slot";logo.append(img);b.append(logo);deferred.push([img,logo,item.poster])}
+   if(item.kind==="live"){
+    const logo=document.createElement("span"),fallback=document.createElement("span");
+    logo.className="logo-slot";logo.dataset.tone=String(Number(item.id.slice(-3))%5);logo.setAttribute("aria-hidden","true");
+    fallback.className="logo-initial";
+    const token=channelName(item).split(" · ")[0].replace(/^ال/,"").trim();
+    const words=token.split(/\s+/);fallback.textContent=(words.length>1?words.slice(0,2).map(w=>w.charAt(0)).join(""):token.slice(0,2)).toUpperCase()||"TV";
+    logo.append(fallback);b.append(logo);
+    if(item.poster){const img=document.createElement("img");img.alt="";img.hidden=true;img.className="channel-logo";logo.prepend(img);deferred.push([img,logo,item.poster])}
+   }
    b.append(n,d);
   }
   const star=document.createElement("span");star.className="ch-star";star.textContent="★";star.hidden=!fav.has(itemKey(item));b.append(star);f.append(b);

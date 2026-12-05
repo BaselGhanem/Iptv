@@ -368,3 +368,21 @@ body.theater .live-groups{display:none}
 .live-shelf #catalog .channel strong{font-size:.81em}
 @media(max-width:760px){body.live-shelf:not(.theater) .layout{grid-template-columns:minmax(83px,.74fr) minmax(108px,1fr) minmax(0,1.48fr)}.top nav{gap:2px}.top .brand strong{font-size:clamp(16px,4vh,25px)}}
 #zap-hint{margin-inline-start:.75em;color:#c0e3da;font-size:.67em}
+
+/* Room-readable categories and consistent logo tiles for every channel. */
+.live-filter{font-size:.91em;min-height:2.45em;padding:.43em .55em;font-weight:700}
+.live-filter small{font-size:.73em;font-weight:400}
+.live-groups-head h2{font-size:1.24em}
+#category-dialog[open]{width:clamp(310px,36vw,675px)}
+#category-dialog .category-row{font-size:1.02em;min-height:2.5em;padding:.44em .63em;font-weight:700}
+#category-dialog .category-row small{font-size:.71em;font-weight:400}
+#category-dialog .drawer-head h2{font-size:1.52em}
+.live-shelf #catalog .channel{gap:.33em;min-height:2.9em;padding-inline:.36em}
+.live-shelf .logo-slot{flex:0 0 clamp(35px,4.65vh,63px);height:clamp(25px,3.36vh,46px);background:#2b4951;border:1px solid #6d94a148;border-radius:.39em}
+.live-shelf .logo-slot[data-tone="1"]{background:#364663}
+.live-shelf .logo-slot[data-tone="2"]{background:#4a3e54}
+.live-shelf .logo-slot[data-tone="3"]{background:#374b48}
+.live-shelf .logo-slot[data-tone="4"]{background:#514639}
+.logo-initial{font-family:Cairo,Almarai,Arial,sans-serif;font-weight:800;font-size:.66em;color:#e5f3f3;line-height:1.1;letter-spacing:.035em}
+.channel-logo{background:#1b2a34;border-radius:inherit;padding:.15em}
+.channel-logo:not([hidden])+.logo-initial{visibility:hidden}

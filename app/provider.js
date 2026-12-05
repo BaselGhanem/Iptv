@@ -48,7 +48,7 @@ async function connect(config,signal){
   if(!/^\d{1,20}$/.test(id)||seen.has(id))continue;
   seen.add(id);
   const group=groupNames.get(String(item.category_id))||"بدون تصنيف";
-  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,poster:artwork(item.stream_icon,base,config.allowHttp)});
+  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,poster:[item.stream_icon,item.logo,item.logo_url,item.channel_logo,item.tv_logo,item.icon,item.thumbnail].map(v=>artwork(v,base,config.allowHttp)).find(Boolean)||""});
   if(items.length>=15000)break;
  }
  return {base:base.href,format,items};
@@ -56,7 +56,11 @@ async function connect(config,signal){
 const idOf=v=>/^\d{1,20}$/.test(String(v))?String(v):null;
 const tidy=(v,max)=>(typeof v==="string"||typeof v==="number")&&!/^(?:n\/?a|null|undefined)$/i.test(String(v).trim())?String(v).trim().slice(0,max):"";
 function artwork(v,base,allowHttp){
- if(typeof v!=="string"||!v.trim()||v.length>1700)return "";
+ if(typeof v!=="string"||!v.trim())return "";
+ v=v.trim();
+ if(v.length<=160000&&/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+=*$/i.test(v))return v;
+ if(v.length>1700)return "";
+ if(/^www\.[a-z0-9.-]+\.[a-z]{2,}(?:\/|$)/i.test(v))v="https://"+v;
  try{const u=new URL(v,base);return (!u.username&&!u.password&&(u.protocol==="https:"||(allowHttp&&u.protocol==="http:")))?u.href:""}catch{return ""}
 }
 function presentation(x,base,allowHttp){
