@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.5";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.6";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -644,6 +644,23 @@ by("update-apply").onclick=async()=>{
 };
 by("update-close").onclick=()=>updatePanel.close();
 updatePanel.addEventListener("close",()=>focus(by("updates")));
+const homeCards=by("home-cards"),homeGlow=by("home-glow");
+function moveHomeGlow(){
+ const tile=document.activeElement;
+ if(!homeCards.contains(tile)||!tile.matches(".home-tile")||by("home-screen").hidden){
+  homeCards.classList.remove("has-glow","glow-ready");return;
+ }
+ const rect=tile.getBoundingClientRect(),root=homeCards.getBoundingClientRect();
+ const offset=rect.left-root.left+(rect.width-homeGlow.offsetWidth)/2;
+ homeGlow.style.transform="translate3d("+Math.round(offset)+"px,0,0)";
+ if(!homeCards.classList.contains("has-glow")){
+  homeCards.classList.add("has-glow");
+  requestAnimationFrame(()=>{if(homeCards.classList.contains("has-glow"))homeCards.classList.add("glow-ready")});
+ }
+}
+homeCards.addEventListener("focusin",moveHomeGlow);
+homeCards.addEventListener("focusout",()=>requestAnimationFrame(moveHomeGlow));
+window.addEventListener("resize",moveHomeGlow,{passive:true});
 const bg=by("cinema-bg"),loop=by("cinema-loop"),reduce=window.matchMedia("(prefers-reduced-motion: reduce)");
 let reelLoading=false,reelTried=false;
 const reelURL="https://raw.githubusercontent.com/BaselGhanem/Iptv/main/releases/mawja-aurora-v1.mp4";
@@ -651,7 +668,7 @@ const reelHash="0b9b78c49cafe7379e647a9ad3b23753f895fcd7f2385815b8e64784d7ae48eb
 function homeMotion(){
  const visible=!by("home-screen").hidden&&!document.hidden&&!document.querySelector("dialog[open]");
  bg.hidden=!visible;
- if(!visible||reduce.matches){loop.pause();loop.hidden=true;return}
+ if(!visible||reduce.matches||packaged){if(!loop.paused)loop.pause();loop.hidden=true;return}
  if(loop.getAttribute("src")){loop.play().catch(()=>{});return}
  if(reelLoading||reelTried||!window.crypto?.subtle)return;
  reelLoading=true;reelTried=true;

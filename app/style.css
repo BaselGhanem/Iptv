@@ -245,15 +245,18 @@ body{isolation:isolate}
 body button:focus,body input:focus,body select:focus,body textarea:focus,body a[href]:focus{outline:none;border-color:transparent;box-shadow:inset 0 -10px 16px -13px #ffb477,0 6px 13px -10px #ff874d}
 body .poster-layout .channel:focus,body .top nav button:focus{outline:none;border-color:transparent;box-shadow:inset 0 -10px 16px -13px #ffb477,0 6px 13px -10px #ff874d;background-color:#30303a}
 .channel{position:relative;overflow:hidden;isolation:isolate}
-.home-tile:focus::before,.channel:focus::after{content:"";position:absolute;inset:auto -9% -8% auto;width:82%;height:58%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 52% 87%,#ff985f70 0%,#ff6a3c35 27%,transparent 69%);transform:translate3d(-29%,0,0);opacity:.75;animation:ember-glide .24s cubic-bezier(.19,.69,.25,1) both;will-change:transform,opacity}
-.channel:focus::after{width:100%;height:150%;inset:auto -8% -34% auto}
-.home-tile:focus svg{color:#ffe7b8;stroke:#ffe6b7;opacity:1}
-@keyframes ember-glide{
- from{transform:translate3d(12%,5%,0);opacity:.18}
- to{transform:translate3d(-29%,0,0);opacity:.75}
-}
+/* Keep one spotlight layer alive when the remote moves between home cards. */
+.home-cards{position:relative;isolation:isolate}
+#home-glow{position:absolute;z-index:2;pointer-events:none;left:0;bottom:-.16em;width:clamp(100px,18vw,330px);height:clamp(28px,6.7vh,80px);opacity:0;transform:translate3d(0,0,0);will-change:transform,opacity;background:radial-gradient(ellipse at 50% 84%,#ffc38887 0%,#d873483a 23%,transparent 67%);transition:opacity .135s ease}
+#home-glow::after{content:"";position:absolute;left:18%;right:18%;bottom:7%;height:3px;background:linear-gradient(90deg,transparent,#e9895e9c,#ffe9be,#e9895e9c,transparent);border-radius:50%}
+.home-cards.has-glow #home-glow{opacity:.88}
+.home-cards.glow-ready #home-glow{transition:transform .25s cubic-bezier(.23,.7,.29,1),opacity .135s ease}
+body .home-tile:focus{border-color:#a6bdb245;box-shadow:inset 0 1px 0 #ffffff16,0 12px 34px #05070a55}
+.channel::after{content:"";position:absolute;inset:auto -8% -34% auto;width:100%;height:150%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 52% 87%,#ff985f57 0%,#ff6a3c27 27%,transparent 69%);transform:translate3d(6%,0,0);opacity:0;transition:opacity .15s ease,transform .22s ease-out}
+.channel:focus::after{transform:translate3d(-23%,0,0);opacity:.64}
 @media(prefers-reduced-motion:reduce){
- #cinema-bg::before,.home-tile:focus::before,.channel:focus::after,#updates:focus svg{animation:none}
+ #cinema-bg::before,#updates:focus svg{animation:none}
+ #home-glow,.home-cards.glow-ready #home-glow,.channel::after{transition:none}
 }
 @media(forced-colors:active){body button:focus,body input:focus,body select:focus,body a[href]:focus{outline:2px solid Highlight}}
 
