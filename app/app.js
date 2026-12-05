@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.13";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.14";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -522,7 +522,13 @@ for(const event of ["playing","pause","ended","waiting","error","durationchange"
   paintPlayback();paintSeek();
   if(event==="playing"){hasPlayed=true;applyResume();clearTimeout(statusTimer);by("stage").hidden=true;status("")}
   if(event==="pause")saveProgress(true,video.ended);
-  if(event==="ended")saveProgress(true,true);
+  if(event==="ended"&&video.ended){
+   saveProgress(true,true);
+   if(!by("library-layout").hidden&&!libraryRequest){
+    const next=neighborEpisode(1);
+    if(next)selectChannel(next);
+   }
+  }
   if(event==="waiting"&&current)status("جارٍ تحميل البث…");
   if(event==="error"&&current){clearTimeout(statusTimer);video.hidden=true;paintVideoFocus();showStage("تعذّر تشغيل الفيديو",current.demo?"تعذّر تشغيل المقطع المدمج على هذا الجهاز.":"قائمة القنوات موجودة. جرّب قناة ثانية أو شيّك صيغة البث.");status("المشغّل لم يتمكّن من فتح مصدر الفيديو.")}
  });
@@ -939,10 +945,9 @@ function showHUD(){
 }
 function theater(enabled){
  document.body.classList.toggle("theater",enabled);document.body.classList.remove("hud-quiet");
- const caption=enabled?"خروج من ملء الشاشة":"ملء الشاشة";
- by("wide").setAttribute("aria-pressed",String(enabled));by("wide").setAttribute("aria-label",caption);
- by("wide").title=caption;by("wide-caption").textContent=enabled?"تصغير":"ملء الشاشة";
- clearTimeout(hudTimer);paintVideoFocus();if(enabled){focus(by("wide"));showHUD()}
+ by("wide").hidden=enabled;
+ clearTimeout(hudTimer);paintVideoFocus();
+ if(enabled){if(!by("play").disabled)focus(by("play"));showHUD()}
 }
 function showLibrary(){by("home-screen").hidden=true;by("library-layout").hidden=false}
 function goHome(){closeResumePage(false);playTheaterOrigin=null;cancelRoute();clearTimeout(searchTimer);searchTimer=0;episodeReturn=null;resumeIntent++;categoryTrail.clear();liveFilterResults=false;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;paintResumeShelf();focus(by("home-screen").querySelector("button"))}
@@ -1148,10 +1153,7 @@ function leaveTheater(){
  const row=origin?[...channels.querySelectorAll("button[data-id]")].find(b=>b.dataset.id===origin):null;
  focus(row||(by("video-surface").hidden?by("wide"):by("video-surface")));
 }
-by("wide").onclick=()=>{
- if(document.body.classList.contains("theater"))leaveTheater();
- else theater(true);
-};
+by("wide").onclick=()=>{if(!document.body.classList.contains("theater"))theater(true)};
 by("video-surface").onclick=()=>{if(!by("video-surface").hidden)theater(true)};
 for(const [id,delta] of [["episode-prev",-1],["episode-next",1]])by(id).onclick=()=>{
  const item=neighborEpisode(delta);if(!item)return;

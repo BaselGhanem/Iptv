@@ -270,10 +270,6 @@ body .home-tile:focus{border-color:#a6bdb245;box-shadow:inset 0 1px 0 #ffffff16,
 .now .controls button{min-width:2.35em;padding-inline:.47em}
 #wide{position:absolute;top:.7em;left:.7em;z-index:3;display:inline-flex;align-items:center;gap:.42em;min-height:2.45em;padding:.4em .7em;border:1px solid #b8e6dd60;border-radius:.66em;background:#101d28e8;color:#effefa;font-size:.83em;font-weight:700}
 #wide svg{width:1.28em;height:1.28em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#wide path:last-child,#wide[aria-pressed=true] path:first-child{display:none}
-#wide[aria-pressed=true] path:last-child{display:initial}
-body.theater #wide{top:4vh;left:4vw;transition:opacity .22s}
-body.theater.hud-quiet #wide{opacity:0}
 .seekbar{min-width:0;display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:.4em}
 .seekbar input{display:block;width:100%;min-width:0}
 .episode-layout .channels{padding:.3em .64em}
