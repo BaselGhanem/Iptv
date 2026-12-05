@@ -325,3 +325,12 @@ body.theater.hud-quiet .player .transport{opacity:0}
 .category-row:focus{background:#333642;color:#fff}
 @keyframes open-categories{from{transform:translate3d(18px,0,0);opacity:.7}to{transform:translate3d(0,0,0);opacity:1}}
 @media(prefers-reduced-motion:reduce){#category-dialog[open]{animation:none}}
+
+/* The TV focuses a non-editable button until OK activates the native input. */
+.tv-text-entry{display:flex;align-items:center;justify-content:space-between;gap:.55em;width:100%;min-width:0;text-align:start;background:#101c27;border-color:#3a4f60;padding:.43em .64em}
+.tv-text-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bbcbd3;font-size:.88em;text-align:start}
+.tv-text-entry.has-value .tv-text-value{color:#edf8f7}
+.tv-text-ok{font:700 .62em/1 Almarai,sans-serif;letter-spacing:.03em;background:#273d48;color:#ccefea;border-radius:.3em;padding:.35em .37em;opacity:0}
+.tv-text-entry:focus .tv-text-ok{opacity:1}
+.fields .tv-text-entry{font-size:.96em}
+#tv-category-query{font-size:.85em}

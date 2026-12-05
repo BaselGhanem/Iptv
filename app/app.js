@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.10";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.3.11";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -9,6 +9,55 @@ const demo={id:"demo",name:"اختبار الفيديو المدمج",group:"ت�
 const sample="./preview.mp4";
 const number=new Intl.NumberFormat("ar-JO",{useGrouping:false});
 const packaged=location.protocol==="file:";
+const tvFields=new Map();
+let editingField=null,keyboardSeen=false,keyboardClose=0;
+function paintTvField(field){
+ const item=tvFields.get(field);if(!item)return;
+ const label=field.getAttribute("aria-label")||item.label;
+ item.button.setAttribute("aria-label",label+"، اضغط OK للكتابة");
+ item.text.textContent=field.value?(field.type==="password"?"••••••":field.value):field.placeholder||label;
+ item.button.classList.toggle("has-value",!!field.value);
+}
+function endTvEdit(restore=false){
+ if(!editingField)return false;
+ const field=editingField,item=tvFields.get(field);editingField=null;keyboardSeen=false;clearTimeout(keyboardClose);
+ if(document.activeElement===field)field.blur();
+ field.hidden=true;item.button.hidden=false;paintTvField(field);
+ if(restore)focus(item.button);
+ return true;
+}
+function initTvFields(){
+ if(!packaged&&!/web[o0]s|netcast/i.test(navigator.userAgent))return;
+ for(const field of document.querySelectorAll('input:not([type]),input[type="text"],input[type="search"],input[type="password"],input[type="url"],input[type="email"],input[type="number"],input[type="tel"],textarea')){
+  const button=document.createElement("button"),text=document.createElement("span"),hint=document.createElement("span");
+  const label=field.labels?.[0]?.textContent.trim()||field.placeholder||"حقل النص";
+  button.type="button";button.className="tv-text-entry";button.id="tv-"+field.id;
+  button.setAttribute("aria-controls",field.id);
+  text.className="tv-text-value";hint.className="tv-text-ok";hint.textContent="OK";hint.setAttribute("aria-hidden","true");
+  if(field.dir)text.dir=field.dir;else text.dir="auto";
+  button.append(text,hint);field.after(button);field.hidden=true;field.tabIndex=-1;field.required=false;
+  tvFields.set(field,{button,text,label});paintTvField(field);
+  button.onclick=()=>{
+   endTvEdit(false);editingField=field;keyboardSeen=false;button.hidden=true;field.hidden=false;
+   field.focus({preventScroll:true})
+  };
+  field.addEventListener("input",()=>paintTvField(field));
+  field.addEventListener("blur",()=>{if(editingField===field)endTvEdit(false)});
+  field.addEventListener("keydown",event=>{
+   if(event.isComposing)return;
+   if(event.key==="Enter"||event.keyCode===13){event.preventDefault();event.stopPropagation();endTvEdit(true)}
+  });
+ }
+ document.addEventListener("keyboardStateChange",e=>{
+  if(!editingField)return;
+  clearTimeout(keyboardClose);
+  if(e.detail?.visibility===true){keyboardSeen=true;return}
+  if(e.detail?.visibility===false&&keyboardSeen){
+   const field=editingField;
+   keyboardClose=setTimeout(()=>{if(editingField===field)endTvEdit(true)},420);
+  }
+ });
+}
 let section="live",catalogues={live:[]},seriesItem=null,libraryRequest=null,libraryBusy=false,libraryError="",hudTimer=0,lastLive=null;
 let config=null, catalogue=[], fav=new Set(), page=0, favoritesOnly=false,current=null,activeController=null,statusTimer=0,format="m3u8",base="",pendingRestore=null;
 let historyKey="",watchHistory={},resumeSeek=null,hasPlayed=false,lastProgressWrite=0,resumeIntent=0;
@@ -207,6 +256,7 @@ function save(){
 }
 function status(text="",modal=false){by(modal?"source-status":"status").textContent=text}
 function focus(el){
+ if(tvFields.has(el)&&editingField!==el)el=tvFields.get(el).button;
  if(!el||el===document.activeElement)return;
  el.focus({preventScroll:true});
  const groups=by("category-options"),scroller=channels.contains(el)?channels:groups.contains(el)?groups:null;
@@ -398,7 +448,7 @@ by("category-toggle").onclick=()=>{
  if(category.open)return;
  closingCategoryToList=false;
  by("category-title").textContent=section==="episodes"?"اختيار الموسم":"التصنيفات";
- categoryQuery.value="";paintCategory();category.showModal();by("category-toggle").setAttribute("aria-expanded","true");
+ categoryQuery.value="";paintTvField(categoryQuery);paintCategory();category.showModal();by("category-toggle").setAttribute("aria-expanded","true");
  focus(categoryList.querySelector('[aria-pressed="true"]')||by("category-close"));
 };
 categoryQuery.oninput=paintCategory;
@@ -429,7 +479,7 @@ function list(){
  by("back-series").hidden=section!=="episodes";
  for(const [name,id] of [["live","browse"],["movies","movies"],["series","series"]])by(id).setAttribute("aria-pressed",String(section===name||(section==="episodes"&&name==="series")));
  const search=by("search"),label=section==="live"?"ابحث عن قناة":section==="episodes"?"ابحث عن حلقة":"ابحث عن عنوان";
- search.placeholder=label;search.setAttribute("aria-label",label);by("group-label").textContent=section==="episodes"?"الموسم":"التصنيفات";
+ search.placeholder=label;search.setAttribute("aria-label",label);paintTvField(search);by("group-label").textContent=section==="episodes"?"الموسم":"التصنيفات";
  by("current-group").textContent=groupName(by("groups").value);
  const order=by("catalog-order");order.hidden=!inGrid()||!!by("groups").value||!catalogue.length;
  if(!order.hidden)order.textContent=newestCatalog().hasDates?"الأحدث أولًا":"ترتيب المزوّد";
@@ -538,6 +588,7 @@ function liveShortcut(){if(section==="live"&&config)browse();else void openLibra
 for(const name of ["pointermove","pointerdown"])document.addEventListener(name,showHUD,{passive:true});
 
 function renderAccountState(){
+ for(const field of tvFields.keys())paintTvField(field);
  const r=read();by("reset").hidden=!config&&!r;by("http-choice").hidden=!packaged;
  by("http-warning").hidden=!packaged||!by("allow-http").checked;
  by("sources").textContent=config?(config.name||"الاشتراك"):"إضافة اشتراك ＋";
@@ -560,7 +611,7 @@ async function signin(proposed,restoring=false){
   groups();list();paintPlayback();save();renderAccountState();
   status("اتصل الاشتراك · "+number.format(catalogue.length)+" قناة");
   if(panel.open)closeSources();setTimeout(goHome,0);
-  by("password").value="";
+  by("password").value="";paintTvField(by("password"));
  }catch(e){
   if(activeController!==c)return;
   const msg=e.name==="AbortError"?"الاتصال أخذ وقتًا طويلًا. جرّب مرة ثانية.":e.message;
@@ -649,7 +700,7 @@ function move(direction){
   if(neighbor?.matches("button")){focus(neighbor);return}
   if(direction==="up"){focus(categoryQuery);return}
  }
- if(category.open&&direction==="down"&&active===categoryQuery&&categoryList.querySelector("button")){focus(categoryList.querySelector("button"));return}
+ if(category.open&&direction==="down"&&(active===categoryQuery||active===tvFields.get(categoryQuery)?.button)&&categoryList.querySelector("button")){focus(categoryList.querySelector("button"));return}
  if(channels.contains(active)&&active.matches("button[data-id]")&&(direction==="left"||direction==="right")){
   const beside=sideNeighbor(active,direction);if(beside){focus(beside);return}
   const surface=by("video-surface");
@@ -699,6 +750,7 @@ function canGoBack(){
  return !!document.querySelector("dialog[open]")||document.body.classList.contains("theater")||(!by("library-layout").hidden&&!!config);
 }
 function backOne(){
+ if(endTvEdit(true))return true;
  if(category.open){category.close();return true}
  if(by("synopsis").open){by("synopsis").close();return true}
  if(by("update-dialog").open){by("update-dialog").close();return true}
@@ -732,6 +784,9 @@ backObserver.observe(by("library-layout"),{attributes:true,attributeFilter:["hid
 for(const dlg of document.querySelectorAll("dialog"))backObserver.observe(dlg,{attributes:true,attributeFilter:["open"]});
 document.addEventListener("keydown",e=>{
  if(e.defaultPrevented||e.ctrlKey||e.metaKey)return;
+ if(document.activeElement?.matches(".tv-text-entry")&&(e.key==="Enter"||e.key===" "||e.keyCode===13)){
+  e.preventDefault();if(!e.repeat)document.activeElement.click();return;
+ }
  const quiet=document.body.classList.contains("hud-quiet");
  showHUD();
  if(document.activeElement===by("video-surface")&&(e.key==="Enter"||e.key===" "||e.keyCode===13)){e.preventDefault();if(!e.repeat)by("video-surface").click();return}
@@ -745,6 +800,8 @@ document.addEventListener("keydown",e=>{
  const dir=dirs[e.key]||dirs[e.keyCode];
  if(!dir)return;
  const active=document.activeElement,search=by("search"),categoryToggle=by("category-toggle"),videoSurface=by("video-surface"),spot=by("spot-open");
+ if(dir==="left"&&active===tvFields.get(search)?.button){e.preventDefault();focus(categoryToggle);return}
+ if(dir==="left"&&category.open&&active===tvFields.get(categoryQuery)?.button){e.preventDefault();focus(by("category-close"));return}
  if(dir==="left"&&active===search){
   const rtl=getComputedStyle(search).direction==="rtl";
   const atEdge=!search.value||(search.selectionStart===search.selectionEnd&&search.selectionEnd===(rtl?search.value.length:0));
@@ -839,6 +896,7 @@ document.addEventListener("visibilitychange",homeMotion);
 if(reduce.addEventListener)reduce.addEventListener("change",homeMotion);
 else if(reduce.addListener)reduce.addListener(homeMotion);
 homeMotion();
+initTvFields();
 const remembered=read();renderAccountState();list();
 if(remembered?.config?.remember){
  const cfg=remembered.config;
