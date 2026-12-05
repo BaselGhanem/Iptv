@@ -304,3 +304,24 @@ body.theater.hud-quiet .player .transport{opacity:0}
 #video-surface span{position:absolute;right:.9em;bottom:.9em;display:flex;align-items:center;gap:.42em;border-radius:.6em;background:#141d24ef;color:#f2fffc;padding:.4em .58em;font-size:.76em;opacity:0;pointer-events:none}
 #video-surface:focus{box-shadow:inset 0 -23px 30px -33px #ffb477;background:transparent}
 #video-surface:focus span{opacity:1}
+
+.catalog-meta{min-width:0;display:flex;align-items:center;gap:.4em}
+#catalog-order{color:#a8e5d6;font-size:.69em;white-space:nowrap}
+#category-toggle{display:flex;align-items:center;justify-content:flex-start;gap:.42em;direction:rtl;min-width:0;text-align:right;padding:.26em .46em;background:#182a35;border-color:#3b5261}
+#category-toggle svg{width:1.03em;height:1.03em;flex:none;fill:none;stroke:#a4e8d6;stroke-width:1.9;stroke-linecap:round}
+#category-toggle>span{display:grid;min-width:0;line-height:1.2}
+#category-toggle small{color:#a9c1ca;font-size:.58em}
+#category-toggle strong{font-size:.71em;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#category-dialog[open]{position:fixed;inset:0 0 0 auto;width:clamp(290px,32vw,580px);height:100vh;max-height:100vh;margin:0;padding:clamp(14px,3.4vh,44px);display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:.68em;border-radius:1em 0 0 1em;border:1px solid #4e6d78;overflow:hidden;background:linear-gradient(155deg,#203740,#121b27 68%);animation:open-categories .2s ease-out both}
+#category-dialog::backdrop{background:#050b14a6}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:.5em}
+#category-close{min-width:2em;padding-inline:.45em;color:#d9eeef}
+#category-query{width:100%;font-size:.85em}
+#category-options{display:grid;align-content:start;gap:.33em;overflow:auto;min-height:0;padding:.1em .1em .45em}
+.category-row{display:flex;align-items:center;justify-content:space-between;gap:.5em;text-align:start;width:100%;min-width:0;background:#192a37;border-color:#314654;font-size:.82em}
+.category-row span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.category-row small{color:#91aeae;background:#13222c;border-radius:.38em;padding:.21em .48em}
+.category-row[aria-pressed=true]{background:#25524e;color:#e7fffa}
+.category-row:focus{background:#333642;color:#fff}
+@keyframes open-categories{from{transform:translate3d(18px,0,0);opacity:.7}to{transform:translate3d(0,0,0);opacity:1}}
+@media(prefers-reduced-motion:reduce){#category-dialog[open]{animation:none}}

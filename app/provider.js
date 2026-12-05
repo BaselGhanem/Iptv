@@ -72,6 +72,15 @@ async function details(config,item,signal){
  return presentation(data?.info||{},base,config.allowHttp);
 }
 const extension=v=>String(v||"mp4").toLowerCase().replace(/^\./,"");
+function addedAt(item){
+ for(const field of ["added","date_added","added_at","created_at","created","last_modified"]){
+  const v=item[field];if(v==null||v==="")continue;
+  const s=String(v).trim();
+  const t=/^\d{9,13}$/.test(s)?Number(s)*(s.length<=10?1000:1):/^\d{4}-\d{2}-\d{2}/.test(s)?Date.parse(s):NaN;
+  if(Number.isFinite(t)&&t>0)return t;
+ }
+ return 0;
+}
 async function library(config,section,signal){
  const base=serverURL(config.server,config.allowHttp),{user,pass}=config;
  if(section!=="movies"&&section!=="series")throw Error("قسم غير معروف.");
@@ -86,7 +95,7 @@ async function library(config,section,signal){
  for(const x of items){
   const id=idOf(movies?x?.stream_id:x?.series_id);
   if(!id||seen.has(id))continue;seen.add(id);
-  out.push({id,kind:movies?"movie":"series",ext:movies?extension(x.container_extension):"",name:String(x.name||x.title||"عنوان "+id).slice(0,130),group:names.get(String(x.category_id))||"بدون تصنيف",...presentation(x,base,config.allowHttp)});
+  out.push({id,kind:movies?"movie":"series",addedAt:addedAt(x),ext:movies?extension(x.container_extension):"",name:String(x.name||x.title||"عنوان "+id).slice(0,130),group:names.get(String(x.category_id))||"بدون تصنيف",...presentation(x,base,config.allowHttp)});
   if(out.length>=100000)break;
  }
  return out;
