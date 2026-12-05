@@ -386,3 +386,11 @@ body.theater .live-groups{display:none}
 .logo-initial{font-family:Cairo,Almarai,Arial,sans-serif;font-weight:800;font-size:.66em;color:#e5f3f3;line-height:1.1;letter-spacing:.035em}
 .channel-logo{background:#1b2a34;border-radius:inherit;padding:.15em}
 .channel-logo:not([hidden])+.logo-initial{visibility:hidden}
+
+.rail.has-resume{grid-template-rows:auto auto minmax(0,1fr) auto}
+#catalog #resume-shelf{padding:.35em .62em .45em;border-top:0;border-bottom:1px solid #2a3945}
+#catalog #resume-shelf h2{font-size:.86em}
+#catalog #resume-items{grid-template-columns:repeat(4,minmax(0,1fr));gap:.34em}
+#catalog .resume-card{padding:.36em .48em .56em}
+#catalog .resume-card small{font-size:.59em}
+@media(max-width:1050px){#catalog #resume-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
