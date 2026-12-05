@@ -89,3 +89,43 @@ button.bright{color:#102824;background-color:#99f1d7}
 #source-dialog[open]{top:50%;left:50%;right:auto;bottom:auto;margin:0;transform:translate(-50%,-50%)}
 .signal-frame{padding:0}
 .sign-main #signin{min-width:8em}
+.top{gap:.8em}.top nav{flex-wrap:wrap;justify-content:flex-end}
+.top nav button[aria-pressed=true]{border-color:#92ebd4;color:#aef9e4;background-color:#244e50}
+#updates{font-weight:800;min-width:2.35em}
+#back-series{font-size:.69em;padding:.22em .48em}.rail-top>div{flex-wrap:wrap}
+.seekbar{display:flex;align-items:center;gap:.65em;padding:.2em 1em .4em;font-size:.71em;color:var(--muted)}
+.seekbar input{padding:0;flex:1;accent-color:#8cf0d4}
+.player{grid-template-rows:minmax(0,1fr) auto auto auto}
+body.theater .top,body.theater .foot{visibility:hidden}
+body.theater .player{position:fixed;inset:0;z-index:2;border:0;border-radius:0;background:#000;display:block}
+body.theater .screen{width:100%;height:100%}
+body.theater .now,body.theater .seekbar,body.theater .status{position:absolute;left:0;right:0;z-index:2;background:#09131ce8;transition:opacity .22s}
+body.theater .now{bottom:0;padding-inline:4vw}
+body.theater .seekbar{bottom:3.05em;padding-inline:4vw;font-size:var(--u)}
+body.theater .status{top:0;min-height:0;padding:.35em 4vw;pointer-events:none}
+body.theater .status:empty{display:none}
+body.theater.hud-quiet .now,body.theater.hud-quiet .seekbar,body.theater.hud-quiet .status{opacity:0}
+#update-dialog p{margin:.55em 0}#update-download{color:#a4f5db}
+@media(max-width:1090px){.top nav button{font-size:.78em;min-height:2.05em;padding:.29em .53em}.top nav{gap:.28em}}
+@font-face{font-family:Cairo;src:url(fonts/cairo.woff2) format("woff2");font-weight:700 800;font-display:swap}
+@font-face{font-family:Almarai;src:url(fonts/almarai-regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:Almarai;src:url(fonts/almarai-bold.woff2) format("woff2");font-weight:700 800;font-display:swap}
+body,button,input,select{font-family:Almarai,Arial,sans-serif}
+h1,h2,.brand strong,.sign-art strong,.home-tile strong{font-family:Cairo,Almarai,Arial,sans-serif}
+.home-screen{min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(12px,3vh,35px);align-content:center;width:100%;max-width:1550px;justify-self:center;padding:clamp(10px,2.6vh,36px) 0;align-self:center}
+.home-copy .eyebrow{color:#91ead7;letter-spacing:.03em}
+.home-copy h1{font-size:clamp(33px,7.2vh,92px);line-height:1.22;margin:.06em 0 .14em}
+.home-copy p:last-child{color:#a8c1c3;font-size:.85em}
+.home-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(9px,1.55vw,30px)}
+.home-tile{--tone:#9ef4e0;--glow:#1a716e;--deep:#102b35;position:relative;overflow:hidden;isolation:isolate;display:grid;align-content:end;justify-items:start;text-align:right;gap:clamp(5px,1.15vh,14px);padding:clamp(12px,2.6vw,48px);white-space:normal;min-height:clamp(156px,34vh,415px);border:1px solid #83b0b45e;border-radius:clamp(14px,2vw,36px);background:radial-gradient(ellipse at 83% 0%,var(--glow),transparent 73%),var(--deep);color:#f4fbf8}
+.home-tile::after{content:"";position:absolute;inset:auto auto -27% -14%;width:72%;aspect-ratio:1;border-radius:50%;outline:1px solid #a9e8db27;box-shadow:0 0 0 24px #a9e8db0b,0 0 0 48px #a9e8db08;z-index:-1}
+.tile-live{--tone:#99ffe3;--glow:#155b57;--deep:#0a2c30}
+.tile-series{--tone:#c0ccff;--glow:#354a78;--deep:#142238}
+.tile-movies{--tone:#f4d69d;--glow:#654c46;--deep:#2c222b}
+.home-tile svg{width:clamp(32px,7.6vh,97px);height:auto;fill:none;stroke:var(--tone);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;margin-bottom:.35em}
+.home-tile small{font:800 clamp(9px,1.6vh,19px)/1 system-ui;letter-spacing:.18em;color:var(--tone)}
+.home-tile strong{font-size:clamp(22px,4.65vh,61px);line-height:1.2;color:#fff}
+.home-tile span{color:#bdd4d2;font-size:clamp(10px,1.85vh,22px);line-height:1.45}
+.home-credit{color:#9eb5b7;font-size:.74em;letter-spacing:.01em}
+.settings-actions{display:flex;gap:.7em;margin-top:.75em;flex-wrap:wrap}
+@media(max-width:1000px){.home-tile{padding-inline:clamp(9px,1.55vw,18px)}}

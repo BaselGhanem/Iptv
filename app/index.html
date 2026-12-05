@@ -12,11 +12,20 @@
 <body>
 <header class="top">
  <div class="brand"><img src="icon.png" alt=""><div><strong>موجة</strong><small>IPTV <span>·</span> تصميم باسل غانم</small></div></div>
- <nav aria-label="التنقل"><button id="browse">القنوات</button><button id="favorites" aria-pressed="false">المفضلة <span>☆</span></button><button id="sources" class="bright" aria-haspopup="dialog">إضافة اشتراك <span>＋</span></button></nav>
+ <nav aria-label="التنقل"><button id="home">الرئيسية</button><button id="browse" aria-pressed="true">القنوات</button><button id="movies" aria-pressed="false">الأفلام</button><button id="series" aria-pressed="false">المسلسلات</button><button id="favorites" aria-pressed="false">المفضلة <span>☆</span></button><button id="sources" class="bright" aria-haspopup="dialog">إضافة اشتراك <span>＋</span></button><button id="updates" aria-haspopup="dialog" aria-label="تحديث التطبيق" title="تحديث التطبيق">↻</button><button id="settings" aria-haspopup="dialog">الإعدادات</button></nav>
 </header>
-<main class="layout">
+<section id="home-screen" class="home-screen" hidden aria-labelledby="home-title">
+ <div class="home-copy"><p class="eyebrow">موجة <span>·</span> IPTV</p><h1 id="home-title">شو بدك تحضر؟</h1><p>قنواتك وأفلامك ومسلسلاتك على شاشة واحدة.</p></div>
+ <div class="home-cards" aria-label="أقسام الاشتراك">
+  <button class="home-tile tile-live" type="button" data-pick="live"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="7" y="13" width="50" height="36" rx="8"/><path d="m26 23 14 8-14 8zM21 55h22"/></svg><small>TV</small><strong>البث المباشر</strong><span>تصفّح القنوات والتصنيفات</span></button>
+  <button class="home-tile tile-series" type="button" data-pick="series"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="12" y="16" width="40" height="34" rx="7"/><path d="M21 9h28c6 0 10 5 10 10v23M24 31h16m-16 8h12"/></svg><small>SERIES</small><strong>المسلسلات</strong><span>المواسم والحلقات من اشتراكك</span></button>
+  <button class="home-tile tile-movies" type="button" data-pick="movies"><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="9" y="11" width="46" height="42" rx="7"/><path d="M19 11v42m26-42v42M9 24h10m26 0h10M9 40h10m26 0h10m-20-16 10 8-10 8z"/></svg><small>MOVIES</small><strong>الأفلام</strong><span>مكتبة أفلام اشتراكك</span></button>
+ </div>
+ <p class="home-credit">تصميم باسل غانم · أبو موسى</p>
+</section>
+<main id="library-layout" class="layout">
  <aside id="catalog" class="rail" aria-label="دليل القنوات">
-  <div class="rail-top"><div><h1 id="rail-title">القنوات</h1><span id="count">٠ قناة</span></div>
+  <div class="rail-top"><div><h1 id="rail-title">القنوات</h1><span id="count">٠ قناة</span><button id="back-series" hidden>رجوع للمسلسلات</button></div>
    <input id="search" type="search" placeholder="ابحث عن قناة" aria-label="ابحث عن قناة" autocomplete="off">
    <label class="groups">التصنيف <select id="groups" aria-label="التصنيف"><option value="">الكل</option></select></label>
   </div>
@@ -27,7 +36,8 @@
   <div class="screen"><video id="video" hidden preload="none" playsinline aria-label="مشغّل القناة"></video>
    <div id="stage" class="stage"><div aria-hidden="true" class="wave">◈</div><p class="eyebrow">بث التلفزيون</p><h2 id="stage-title">قنواتك في مكان واحد</h2><p id="stage-note">أضف اشتراكك من المزوّد، أو جرّب مقطع الفيديو المدمج.</p><button class="bright" id="demo">اختبار الفيديو</button></div>
   </div>
-  <div class="now"><div><span class="eyebrow" id="track-group">المشغّل</span><h2 id="track">اختار قناة</h2></div><div class="controls"><button id="play" aria-label="تشغيل" disabled>▶</button><button id="star" aria-label="إضافة القناة للمفضلة" aria-pressed="false" disabled>☆</button><button id="wide" aria-label="توسيع المشغّل" aria-pressed="false">⛶</button></div></div>
+  <div class="now"><div><span class="eyebrow" id="track-group">المشغّل</span><h2 id="track">اختار قناة</h2></div><div class="controls"><button id="play" aria-label="تشغيل" disabled>▶</button><button id="star" aria-label="إضافة القناة للمفضلة" aria-pressed="false" disabled>☆</button><button id="wide" aria-label="ملء الشاشة" aria-pressed="false">⛶</button></div></div>
+  <div id="seekbar" class="seekbar" hidden><span id="played" dir="ltr">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع الفيديو"><span id="length" dir="ltr">–:––</span></div>
   <p id="status" class="status" role="status"></p>
  </section>
 </main>
@@ -52,6 +62,16 @@
  </div>
  <div class="sign-art"><div class="signal-frame"><img src="icon.png" alt=""><span></span></div><strong>موجة</strong><small>قنواتك، على شاشتك</small><button id="demo-sign" type="button">▶ اختبار الفيديو بدون اشتراك</button></div>
  </div>
+</dialog>
+<dialog id="settings-dialog" aria-labelledby="settings-title">
+ <div class="modal-head"><div><p class="eyebrow">موجة · IPTV</p><h2 id="settings-title">الإعدادات</h2></div><button id="settings-close" type="button">إغلاق</button></div>
+ <div class="settings-actions"><button id="settings-account" type="button">الاشتراك</button><button id="settings-refresh" type="button">↻ تحديث التطبيق</button></div>
+</dialog>
+<dialog id="update-dialog" aria-labelledby="update-title">
+ <div class="modal-head"><h2 id="update-title">تحديث موجة</h2><button id="update-close" type="button">إغلاق</button></div>
+ <p>النسخة المثبتة: <strong id="version">1.1.0</strong></p>
+ <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
+ <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>
 <noscript><p class="boot-notice">تعذّر بدء موجة لأن JavaScript غير مفعّل.</p></noscript>
 </body>

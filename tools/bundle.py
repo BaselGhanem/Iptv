@@ -1,28 +1,43 @@
-"""Build a single HTML entry point; older webOS releases mishandle local file CSS."""
+"""Build an offline webOS shell plus an integrity-checked update payload."""
 from pathlib import Path
 import base64
 import hashlib
+import json
+import re
 import shutil
 import sys
 
-source = Path(__file__).resolve().parents[1] / "app"
+root = Path(__file__).resolve().parents[1]
+source = root / "app"
 out = Path(sys.argv[1]).resolve()
 out.mkdir(parents=True, exist_ok=True)
-html = (source / "index.html").read_text()
-old = '<link rel="stylesheet" href="style.css">\n<script defer src="provider.js"></script><script defer src="app.js"></script>'
-assert old in html
-html = html.replace(old, "<style>\n" + (source / "style.css").read_text() + "\n</style>")
-hashes = []
-chunks = []
-for name in ("provider.js", "app.js"):
-    code = "\n" + (source / name).read_text() + "\n"
-    assert "</script" not in code.lower()
-    hashes.append("'sha256-" + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + "'")
-    chunks.append("<script>" + code + "</script>")
-html = html.replace("script-src 'self'; style-src 'self';", "script-src " + " ".join(hashes) + "; style-src 'unsafe-inline';")
-html = html.replace("img-src 'self' data:;", "img-src file: data:;")
-html = html.replace('src="icon.png"', 'src="data:image/png;base64,' + base64.b64encode((source / "icon.png").read_bytes()).decode() + '"')
-html = html.replace("</body>", "\n".join(chunks) + "\n</body>")
+source_html = (source / "index.html").read_text()
+markup = re.search(r"<body>(.*)</body>", source_html, re.S).group(1)
+styles = (source / "style.css").read_text()
+for font in ("cairo", "almarai-regular", "almarai-bold"):
+    embedded = base64.b64encode((source / "fonts" / f"{font}.woff2").read_bytes()).decode()
+    styles = styles.replace(f"fonts/{font}.woff2", "data:font/woff2;base64," + embedded)
+markup = markup.replace('src="icon.png"', 'src="data:image/png;base64,' + base64.b64encode((source / "icon.png").read_bytes()).decode() + '"')
+code = "\n".join((source / name).read_text() for name in ("provider.js", "app.js"))
+version = json.loads((source / "appinfo.json").read_text())["version"]
+payload = {"schema": 1, "version": version, "markup": markup, "styles": styles, "code": code}
+wire = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+boot = "\n" + (root / "tools" / "bootstrap.js").read_text().replace("/*__BASE__*/", wire).replace("/*__APP__*/", "\n" + code + "\n") + "\n"
+assert "</script" not in boot.lower()
+digest = base64.b64encode(hashlib.sha256(boot.encode()).digest()).decode()
+html = """<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>موجة | IPTV</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-""" + digest + """' blob:; style-src 'unsafe-inline'; font-src data:; img-src file: data:; media-src 'self' file: https: http: blob:; connect-src https: http:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<style id="mawja-theme">body{margin:0;background:#102430;color:#ecf8f6;display:grid;place-items:center;min-height:100vh;font:20px system-ui,Arial,sans-serif}</style></head>
+<body><p>جارٍ فتح موجة…</p><script>""" + boot + "</script></body></html>"
 (out / "index.html").write_text(html)
 for name in ("appinfo.json", "icon.png", "largeIcon.png", "preview.mp4"):
     shutil.copy2(source / name, out / name)
+for name in ("Cairo-OFL.txt", "Almarai-OFL.txt"):
+    shutil.copy2(source / "fonts" / name, out / name)
+release = root / "releases"
+release.mkdir(exist_ok=True)
+raw = wire.encode()
+(release / f"ui-{version}.json").write_bytes(raw)
+(release / "latest.json").write_text(json.dumps({"schema": 1, "version": version, "sha256": hashlib.sha256(raw).hexdigest()}, indent=2) + "\n")
