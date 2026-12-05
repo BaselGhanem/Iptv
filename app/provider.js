@@ -52,7 +52,9 @@ async function live(config,signal){
   seen.add(id);
   const group=groupNames.get(String(item.category_id))||"بدون تصنيف";
   const logos=[...new Set([item.stream_icon,item.streamIcon,item.logo,item.logo_url,item.logoUrl,item.channel_logo,item.tv_logo,item.icon,item.thumbnail,item.thumbnail_url,item.image,item.epg_logo].map(v=>artwork(v,base,config.allowHttp)).filter(Boolean))].slice(0,5);
-  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,language:mediaLanguage(item),region:mediaRegion(item),poster:logos[0]||"",logos});
+  const logoNames=[...new Set([item.original_name,item.originalName,item.name_original,item.original_title,item.english_name,item.name_en,item.title_en,item.channel_name_en,item.epg_channel_id,item["tvg-id"],item.tvg_id,item.tvgId,item["tvg-name"],item.tvg_name,item.epg_name,item.channel_name,item.title]
+   .map(v=>tidy(v,130)).filter(v=>v&&/[a-z\u0621-\u064a]/i.test(v)&&!/:\/\/|[@?=]/.test(v)))].slice(0,12);
+  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,language:mediaLanguage(item),region:mediaRegion(item),poster:logos[0]||"",logos,logoNames});
   if(items.length>=15000)break;
  }
  return items;

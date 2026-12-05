@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.19";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.20";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -357,10 +357,18 @@ function normalizeLogoName(name){
   .replace(/[^a-z0-9\u0621-\u064a]/g,"");
 }
 function publicLogoCandidates(name){
- const clean=String(name).replace(/\[(?:[a-z]{2,3}|fhd|uhd|4k|hd|sd)\]/gi," ")
-  .replace(/(?:^|[\s|·:_-])(?:fhd|uhd|4k|hd|sd|1080p|720p|hevc|h265)(?=$|[\s|·:_-])/gi," ");
+ const original=String(name||"").trim();
+ // EPG IDs commonly use an IPTV-org style suffix (AlJazeera.qa).
+ const undotted=original.replace(/\.[a-z]{2,3}$/i,"");
+ const clean=undotted.replace(/[\[(](?:[a-z]{2,3}|fhd|uhd|4k|hd|sd|hevc|1080p|720p|eng(?:lish)?\s*subs?|arabic)[\])]/gi," ")
+  .replace(/(?:^|[\s|·:_-])(?:fhd|uhd|4k|8k|h[.]?d|sd|1080p|720p|hevc|h265|h264)(?=$|[\s|·:_-])/gi," ");
  const parts=clean.split(/[|·:]/).map(x=>x.trim()).filter(Boolean);
- return [...new Set([normalizeLogoName(clean),...parts.reverse().map(normalizeLogoName)])].filter(x=>x.length>=4);
+ return [...new Set([normalizeLogoName(clean),normalizeLogoName(undotted),...parts.reverse().map(normalizeLogoName)])].filter(x=>x.length>=4);
+}
+function originalLogoKeys(item){
+ const names=Array.isArray(item.logoNames)?item.logoNames:[];
+ // item.name is still the provider's raw value; channelName() is presentation only.
+ return [...new Set([...names,item.name].flatMap(publicLogoCandidates))];
 }
 function logoDirectory(owner){
  if(directoryReady)return Promise.resolve(directoryReady);
@@ -401,12 +409,13 @@ function logoRaster(source){
 function channelLogo(item){
  const owner=config,urls=[...new Set([item.poster,...(Array.isArray(item.logos)?item.logos:[])].filter(Boolean))];
  const signature=[item.id,item.name,...urls].join("\n"),id="channel-logo:"+(Number(item.id.slice(-8))%900);
- if(!logoResults.has(signature)){
+ const keys=originalLogoKeys(item),aliasStamp="original-v2:"+keys.join("|"),jobKey=signature+"\n"+aliasStamp;
+ if(!logoResults.has(jobKey)){
   const job=(async()=>{
    const cached=owner?.remember?await readCatalog(owner,id):null;
    if(cached?.signature===signature){
     if(cached.image)return cached.image;
-    if(cached.retryAt>Date.now())return "";
+    if(cached.aliasStamp===aliasStamp&&cached.retryAt>Date.now())return "";
    }
    if(owner!==config)return "";
    let image="";
@@ -414,19 +423,23 @@ function channelLogo(item){
     image=await logoRaster(await requestCover(url,3300));if(image)break;
    }
    if(!image&&owner===config){
-    const aliases=await logoDirectory(owner),keys=publicLogoCandidates(item.name);
+    const aliases=await logoDirectory(owner);
     if(aliases){
-     const url=keys.map(k=>Object.prototype.hasOwnProperty.call(aliases,k)?aliases[k]:"").find(v=>typeof v==="string"&&/^https:\/\/(?:upload\.wikimedia\.org|i\.imgur\.com|images\.pluto\.tv)\//i.test(v));
-     if(url&&!urls.includes(url))image=await logoRaster(await requestCover(url,3300));
+     const candidates=[...new Set(keys.map(k=>Object.prototype.hasOwnProperty.call(aliases,k)?aliases[k]:""))]
+      .filter(v=>typeof v==="string"&&/^https:\/\/(?:upload\.wikimedia\.org|i\.imgur\.com|images\.pluto\.tv)\//i.test(v)&&!urls.includes(v));
+     for(const url of candidates.slice(0,3)){
+      image=await logoRaster(await requestCover(url,3300));
+      if(image)break;
+     }
     }
    }
-   if(owner===config&&(image||directoryReady))void writeCatalog(owner,id,{signature,image,retryAt:Date.now()+900000});
-   if(!image)setTimeout(()=>{if(logoResults.get(signature)===job)logoResults.delete(signature)},900000);
+   if(owner===config&&(image||directoryReady))void writeCatalog(owner,id,{signature,aliasStamp,image,retryAt:Date.now()+900000});
+   if(!image)setTimeout(()=>{if(logoResults.get(jobKey)===job)logoResults.delete(jobKey)},900000);
    return image;
   })();
-  logoResults.set(signature,job);trimCache(logoResults,900);
+  logoResults.set(jobKey,job);trimCache(logoResults,900);
  }
- return logoResults.get(signature);
+ return logoResults.get(jobKey);
 }
 async function setChannelLogo(img,item){
  const image=await channelLogo(item);
