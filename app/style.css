@@ -404,3 +404,12 @@ body.theater #route-status{position:fixed;top:5vh;left:15vw;visibility:visible}
 .home-tile small{font:700 clamp(13px,2vh,22px)/1.45 Almarai,Cairo,Arial,sans-serif;letter-spacing:normal;text-transform:none;color:var(--tone)}
 .home-tile strong{font-family:Cairo,Almarai,Arial,sans-serif;letter-spacing:normal}
 .home-tile>span{font-family:Almarai,Cairo,Arial,sans-serif;letter-spacing:normal}
+
+#resume-toggle{display:inline-flex;align-items:center;gap:.37em;padding:.3em .55em;min-height:2em;border:1px solid #54786f;background:#1c3838;color:#dcfff3;font-size:.68em}
+#resume-toggle svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#resume-shelf[open]{display:grid;grid-template-rows:auto minmax(0,1fr);gap:.65em;width:min(63vw,820px);max-height:78vh;padding:.9em 1em;background:linear-gradient(155deg,#203740,#121b27 68%);border-color:#4e6d78;overflow:hidden}
+#resume-shelf #resume-items{display:grid;gap:.36em;grid-template-columns:minmax(0,1fr);overflow:auto;min-height:0;padding:.2em}
+#resume-shelf .resume-card{width:100%;padding:.48em .64em .7em;font-size:1em}
+#resume-shelf .resume-card strong{font-size:.96em}
+#resume-shelf::backdrop{background:#050b14a6}
+@media(max-width:750px){#resume-shelf[open]{width:84vw}}

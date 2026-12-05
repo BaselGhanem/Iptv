@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.7";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.8";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -137,29 +137,47 @@ function applyResume(){
  if(Number.isFinite(video.duration)&&saved.position>=video.duration){resumeSeek=null;return}
  try{video.currentTime=saved.position;if(Math.abs(video.currentTime-saved.position)<.75)resumeSeek=null}catch{}
 }
-function paintResumeShelf(){
- const row=by("resume-items"),shelf=by("resume-shelf"),previous=document.activeElement?.dataset?.resumeKey;
- row.textContent="";
+const resumePanel=by("resume-shelf"),resumeToggle=by("resume-toggle"),resumeItems=by("resume-items");
+let resumePicking=false;
+function resumeEntries(){
  const scope=section==="movies"?"movie":section==="series"?"episode":"";
- const entries=Object.entries(watchHistory).filter(([,entry])=>scope&&entry?.item?.kind===scope&&(!entry.finished||entry.next))
-  .sort((a,b)=>b[1].updated-a[1].updated).slice(0,4);
- shelf.hidden=!entries.length;by("catalog").classList.toggle("has-resume",!!entries.length);
+ return scope?Object.entries(watchHistory).filter(([,entry])=>entry?.item?.kind===scope&&(!entry.finished||entry.next))
+  .sort((a,b)=>b[1].updated-a[1].updated):[];
+}
+function paintResumeShelf(){
+ const entries=resumeEntries();
+ resumeToggle.hidden=!entries.length;
+}
+function openResumePanel(){
+ const entries=resumeEntries();
+ if(!entries.length||resumePanel.open)return;
+ resumeItems.textContent="";
+ by("resume-title").textContent=section==="movies"?"كمّل مشاهدة الأفلام":"كمّل مشاهدة المسلسلات";
  for(const [key,entry] of entries){
-  const b=document.createElement("button"),title=document.createElement("strong"),detail=document.createElement("small");
+  const button=document.createElement("button"),title=document.createElement("strong"),detail=document.createElement("small");
   const target=entry.finished?entry.next:entry.item;
-  b.type="button";b.className="resume-card";b.dataset.resumeKey=key;
+  button.type="button";button.className="resume-card";button.dataset.resumeKey=key;
   title.textContent=arabicTitle(entry.series?.name||entry.item.name);
   const episode=target.kind==="episode"?"موسم "+number.format(target.season||1)+" · حلقة "+number.format(target.episode||1)+" · ":"";
   detail.textContent=episode+(entry.finished?"الحلقة التالية":"من "+stamp(entry.position));
-  b.append(title,detail);
+  button.append(title,detail);
   if(!entry.finished&&entry.length>0){
    const progress=document.createElement("progress");progress.max=entry.length;progress.value=Math.min(entry.position,entry.length);
-   progress.setAttribute("aria-label","تقدّم المشاهدة");b.append(progress);
+   progress.setAttribute("aria-label","تقدّم المشاهدة");button.append(progress);
   }
-  b.onclick=()=>void resumeFrom(entry);row.append(b);
-  if(key===previous)focus(b);
+  button.onclick=()=>{resumePicking=true;resumePanel.close();void resumeFrom(entry)};
+  resumeItems.append(button);
  }
+ resumePicking=false;resumePanel.showModal();resumeToggle.setAttribute("aria-expanded","true");
+ resumeItems.scrollTop=0;focus(resumeItems.querySelector("button")||by("resume-close"));
 }
+resumeToggle.onclick=openResumePanel;
+by("resume-close").onclick=()=>resumePanel.close();
+resumePanel.addEventListener("close",()=>{
+ resumeToggle.setAttribute("aria-expanded","false");
+ if(!resumePicking&&!resumeToggle.hidden&&!by("library-layout").hidden)focus(resumeToggle);
+ resumePicking=false;
+});
 async function resumeFrom(entry){
  if(!config)return;
  const ticket=++resumeIntent,account=config,target=entry.finished?entry.next:entry.item;
@@ -169,7 +187,7 @@ async function resumeFrom(entry){
   await openLibrary("episodes",entry.series,true);
   if(ticket!==resumeIntent||config!==account||section!=="episodes")return;
   const found=catalogue.find(x=>itemKey(x)===itemKey(target));
-  if(!found){await openLibrary("series");by("resume-feedback").textContent="ما قدرنا نفتح الحلقة المحفوظة. جرّب تفتح المسلسل من المكتبة.";return}
+  if(!found){await openLibrary("series");routeIndicator(null,"ما قدرنا نفتح الحلقة المحفوظة. جرّب تفتح المسلسل من المكتبة.");return}
   selectChannel(found);
  }else{
   await openLibrary("movies",null,true);
@@ -317,7 +335,7 @@ function focus(el){
  if(tvFields.has(el)&&editingField!==el)el=tvFields.get(el).button;
  if(!el||el===document.activeElement)return;
  el.focus({preventScroll:true});
- const groups=by("category-options"),side=by("live-group-options"),scroller=channels.contains(el)?channels:groups.contains(el)?groups:side.contains(el)?side:null;
+ const groups=by("category-options"),side=by("live-group-options"),scroller=channels.contains(el)?channels:groups.contains(el)?groups:side.contains(el)?side:resumeItems.contains(el)?resumeItems:null;
  if(!scroller)return;
  const r=el.getBoundingClientRect(),box=scroller.getBoundingClientRect();
  if(r.bottom>box.bottom-3)scroller.scrollTop+=r.bottom-box.bottom+4;
@@ -814,7 +832,7 @@ function theater(enabled){
  clearTimeout(hudTimer);paintVideoFocus();if(enabled){focus(by("wide"));showHUD()}
 }
 function showLibrary(){by("home-screen").hidden=true;by("library-layout").hidden=false}
-function goHome(){playTheaterOrigin=null;cancelRoute();clearTimeout(searchTimer);searchTimer=0;episodeReturn=null;resumeIntent++;categoryTrail.clear();liveFilterResults=false;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;paintResumeShelf();focus(by("home-screen").querySelector("button"))}
+function goHome(){if(resumePanel.open)resumePanel.close();playTheaterOrigin=null;cancelRoute();clearTimeout(searchTimer);searchTimer=0;episodeReturn=null;resumeIntent++;categoryTrail.clear();liveFilterResults=false;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;paintResumeShelf();focus(by("home-screen").querySelector("button"))}
 function browse(){if(panel.open)closeSources();showLibrary();theater(false);focus(channels.querySelector('[aria-current=true]')||channels.querySelector("button")||by("sources"))}
 function libraryRender(){
  clearTimeout(searchTimer);searchTimer=0;viewCache=null;by("search").value="";by("groups").value="";page=0;favoritesOnly=false;groups();list();
@@ -852,6 +870,7 @@ function releaseVideoAfterPaint(){
 }
 function commitLibrary(target,series,items){
  const changed=target!==section||target==="episodes";
+ if(changed&&resumePanel.open){resumePicking=true;resumePanel.close()}
  if(changed){
   playTheaterOrigin=null;episodeReturn=null;
   saveProgress(true,video.ended);hasPlayed=false;resumeSeek=null;current=null;
@@ -1018,6 +1037,9 @@ function sideNeighbor(from,direction){
 }
 function move(direction){
  const active=document.activeElement;
+ if(resumePanel.open&&resumeItems.contains(active)&&(direction==="up"||direction==="down")){
+  const n=direction==="up"?active.previousElementSibling:active.nextElementSibling;focus(n||(direction==="up"?by("resume-close"):null));return
+ }
  const liveGroups=by("live-group-options");
  if(section==="live"&&liveGroups.contains(active)){
   if(direction==="left"){focus(channels.querySelector('button[data-id]')||by("search"));return}
@@ -1102,6 +1124,7 @@ function restoreEpisodeSpot(){
 }
 function backOne(){
  if(endTvEdit(true))return true;
+ if(resumePanel.open){resumePanel.close();return true}
  if(category.open){
   if(drawerFromResults){categoryRestore=drawerFromResults.before;categoryTrail.delete(contextKey())}
   category.close();return true

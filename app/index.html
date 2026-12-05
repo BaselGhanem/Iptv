@@ -31,7 +31,7 @@
   <div id="live-group-options"></div>
  </aside>
  <aside id="catalog" class="rail" aria-label="دليل القنوات">
-  <div class="rail-top"><div><h1 id="rail-title">القنوات</h1><span class="catalog-meta"><span id="count">٠ قناة</span><span id="catalog-order" hidden></span></span><button id="back-series" hidden>رجوع للمسلسلات</button></div>
+  <div class="rail-top"><div><h1 id="rail-title">القنوات</h1><span class="catalog-meta"><span id="count">٠ قناة</span><span id="catalog-order" hidden></span></span><button id="resume-toggle" type="button" aria-haspopup="dialog" aria-controls="resume-shelf" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1-6.4 2.6L3 8m0-4v4h4m3 0v8l6-4z"/></svg><span>كمّل المشاهدة</span></button><button id="back-series" hidden>رجوع للمسلسلات</button></div>
    <input id="search" type="search" placeholder="ابحث عن قناة" aria-label="ابحث عن قناة" autocomplete="off">
    <button id="category-toggle" type="button" aria-haspopup="dialog" aria-controls="category-dialog" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h8"/></svg>
@@ -39,10 +39,6 @@
    </button>
    <select id="groups" hidden aria-hidden="true" tabindex="-1"><option value="">الكل</option></select>
   </div>
- <section id="resume-shelf" aria-labelledby="resume-title" hidden>
-  <div class="resume-heading"><h2 id="resume-title">كمّل المشاهدة</h2><p id="resume-feedback" role="status"></p></div>
-  <div id="resume-items"></div>
- </section>
   <div id="channels" class="channels"></div>
   <div class="paging" id="paging" hidden><button id="page-prev" aria-label="صفحة القنوات السابقة">السابق</button><span id="page-count"></span><button id="page-next" aria-label="صفحة القنوات التالية">التالي</button></div>
  </aside>
@@ -74,6 +70,11 @@
 </main>
 <div id="cinema-bg" aria-hidden="true" hidden><video id="cinema-loop" muted loop playsinline preload="none" tabindex="-1" hidden></video></div>
 <footer class="foot" aria-label="اختصارات الريموت"><span><i class="red"></i> القنوات</span><span><i class="green"></i> تشغيل / باوز</span><span><i class="yellow"></i> المفضلة</span><span><i class="blue"></i> المسلسلات</span></footer>
+<dialog id="resume-shelf" aria-labelledby="resume-title">
+ <div class="modal-head"><h2 id="resume-title">كمّل المشاهدة</h2><button id="resume-close" type="button">إغلاق</button></div>
+ <p id="resume-feedback" role="status" hidden></p>
+ <div id="resume-items"></div>
+</dialog>
 <dialog id="category-dialog" aria-labelledby="category-title">
  <header class="drawer-head"><div><p class="eyebrow">مكتبة عرونة الأمورة</p><h2 id="category-title">التصنيفات</h2></div><button id="category-close" type="button" aria-label="إغلاق التصنيفات">×</button></header>
  <input id="category-query" type="search" placeholder="ابحث في التصنيفات" aria-label="ابحث في التصنيفات" autocomplete="off">
@@ -110,7 +111,7 @@
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث عرونة الأمورة</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.7"</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.8"</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>
