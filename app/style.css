@@ -64,3 +64,25 @@ details input,details textarea,details label{display:block;width:100%;margin-top
 .checks input{width:1.05em;height:1.05em;accent-color:var(--accent)}
 .http-warning{color:#ffe2ad;font-size:.74em}
 @media(max-width:600px){.fields{grid-template-columns:1fr}}
+/* Visible TV controls even when the device falls back from modern styles. */
+body{background-color:#0c121a;color:#ecf8f6}
+button,input,select,textarea{color:#e9f7f5;background-color:#172d37;border-color:#426774}
+button.bright{color:#102824;background-color:#99f1d7}
+#source-dialog[open]{position:fixed;inset:0;margin:auto;width:84vw;max-width:1260px;height:auto;max-height:90vh;overflow:auto;padding:0;border:1px solid #537e80;border-radius:22px;background-color:#14252e;color:#f0f9f7;z-index:3}
+#source-dialog::backdrop{background:#09131aee}
+.sign-shell{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,.85fr);min-width:0}
+.sign-main{padding:clamp(16px,4vh,52px) clamp(16px,3.5vw,58px);background:linear-gradient(130deg,#16323c,#14242e 78%);min-width:0}
+.sign-main h2{font-size:clamp(25px,5.6vh,68px);letter-spacing:-.03em}
+.sign-main .eyebrow span{color:#80d8c7}
+.sign-main .fields label span{font-size:.72em}
+.sign-main #signin{min-width:6em}
+.sign-art{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.55em;padding:1em;background:radial-gradient(ellipse at 50% 40%,#26545b,#132a35 62%,#10202b);border-inline-start:1px solid #6faba04f;text-align:center}
+.sign-art strong{color:#edfff6;font-size:clamp(33px,8vh,89px);line-height:1}
+.sign-art small{color:#a5c6c7;font-size:.87em}
+.sign-art button{font-size:.79em;white-space:normal;margin-top:.6em}
+.signal-frame{position:relative;width:clamp(76px,18vh,222px);height:clamp(76px,18vh,222px);border-radius:26%;border:1px solid #91d6cb78;padding:10%;display:grid;place-items:center;box-shadow:0 0 42px #60ddbd19}
+.signal-frame img{display:block;width:clamp(57px,13.4vh,170px);height:auto;border-radius:22%}
+.signal-frame span{position:absolute;inset:8%;border:.5px solid #8de6c92d;border-radius:22%}
+.boot-notice{position:fixed;bottom:5%;left:10%;right:10%;color:#fff;background:#332929;padding:.7em;text-align:center}
+@media(max-width:840px){#source-dialog[open]{width:90vw}.sign-main{padding:1em}.sign-shell{grid-template-columns:minmax(0,1.63fr) minmax(0,.9fr)}.signal-frame{padding:7%}}
+@media(max-height:550px){.sign-main #account-form{margin:.35em 0;gap:.4em}.sign-main input{padding:.32em}.sign-main #privacy{margin:.3em 0}}

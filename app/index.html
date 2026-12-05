@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' https: http: blob:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' file: https: http: blob:; connect-src 'self' https: http:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <title>موجة | IPTV</title>
 <link rel="stylesheet" href="style.css">
 <script defer src="provider.js"></script><script defer src="app.js"></script>
@@ -24,8 +24,8 @@
   <div class="paging" id="paging" hidden><button id="page-prev" aria-label="صفحة القنوات السابقة">السابق</button><span id="page-count"></span><button id="page-next" aria-label="صفحة القنوات التالية">التالي</button></div>
  </aside>
  <section class="player" aria-labelledby="track">
-  <div class="screen"><video id="video" preload="none" playsinline aria-label="مشغّل القناة"></video>
-   <div id="stage" class="stage"><div aria-hidden="true" class="wave">◈</div><p class="eyebrow">بث التلفزيون</p><h2 id="stage-title">قنواتك في مكان واحد</h2><p id="stage-note">أضف اشتراكك من المزوّد، أو جرّب مقطع بث تجريبي.</p><button class="bright" id="demo">جرّب البث</button></div>
+  <div class="screen"><video id="video" hidden preload="none" playsinline aria-label="مشغّل القناة"></video>
+   <div id="stage" class="stage"><div aria-hidden="true" class="wave">◈</div><p class="eyebrow">بث التلفزيون</p><h2 id="stage-title">قنواتك في مكان واحد</h2><p id="stage-note">أضف اشتراكك من المزوّد، أو جرّب مقطع الفيديو المدمج.</p><button class="bright" id="demo">اختبار الفيديو</button></div>
   </div>
   <div class="now"><div><span class="eyebrow" id="track-group">المشغّل</span><h2 id="track">اختار قناة</h2></div><div class="controls"><button id="play" aria-label="تشغيل" disabled>▶</button><button id="star" aria-label="إضافة القناة للمفضلة" aria-pressed="false" disabled>☆</button><button id="wide" aria-label="توسيع المشغّل" aria-pressed="false">⛶</button></div></div>
   <p id="status" class="status" role="status"></p>
@@ -33,11 +33,13 @@
 </main>
 <footer class="foot" aria-label="اختصارات الريموت"><span><i class="red"></i> القنوات</span><span><i class="green"></i> تشغيل / باوز</span><span><i class="yellow"></i> المفضلة</span><span><i class="blue"></i> الاشتراك</span></footer>
 <dialog id="source-dialog" aria-labelledby="source-title">
- <div class="modal-head"><div><p class="eyebrow">IPTV</p><h2 id="source-title">دخول الاشتراك</h2></div><button id="close" type="button">إغلاق</button></div>
+ <div class="sign-shell">
+ <div class="sign-main">
+ <div class="modal-head"><div><p class="eyebrow">موجة <span>·</span> IPTV</p><h2 id="source-title">دخول الاشتراك</h2></div><button id="close" type="button">إغلاق</button></div>
  <p id="privacy">البيانات بتروح مباشرة لمزوّدك. ما في قنوات مضمّنة ولا وسيط لخدمة الاشتراك.</p>
  <form id="account-form" autocomplete="off">
   <div class="fields">
-   <label>اسم للاشتراك <span>اختياري</span><input id="profile" maxlength="65" placeholder="بيتي"></label>
+   <label>اسم للاشتراك <span>(اختياري)</span><input id="profile" maxlength="65" placeholder="بيتي"></label>
    <label>اسم المستخدم<input id="username" dir="ltr" autocomplete="off" required maxlength="150" spellcheck="false"></label>
    <label>كلمة السر <input id="password" type="password" dir="ltr" autocomplete="off" required maxlength="200"></label>
    <label>رابط السيرفر مع البورت إن وجد<input id="server" type="url" inputmode="url" dir="ltr" placeholder="https://provider.example:443" required maxlength="400" spellcheck="false"></label>
@@ -47,6 +49,10 @@
   <div class="input-line"><button id="signin" class="bright" type="submit">دخول</button><button class="danger" id="reset" type="button" hidden>إزالة الاشتراك من الجهاز</button></div>
  </form>
  <p id="source-status" role="status"></p>
+ </div>
+ <div class="sign-art"><div class="signal-frame"><img src="icon.png" alt=""><span></span></div><strong>موجة</strong><small>قنواتك، على شاشتك</small><button id="demo-sign" type="button">▶ اختبار الفيديو بدون اشتراك</button></div>
+ </div>
 </dialog>
+<noscript><p class="boot-notice">تعذّر بدء موجة لأن JavaScript غير مفعّل.</p></noscript>
 </body>
 </html>

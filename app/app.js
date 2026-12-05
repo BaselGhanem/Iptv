@@ -2,8 +2,8 @@
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
 const storage="mawja:account:v1", pageSize=45;
-const demo={id:"demo",name:"بث تجريبي من Apple",group:"تجربة المشغّل",demo:true};
-const sample="https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_16x9/bipbop_16x9_variant.m3u8";
+const demo={id:"demo",name:"اختبار الفيديو المدمج",group:"تجربة المشغّل",demo:true};
+const sample="./preview.mp4";
 const number=new Intl.NumberFormat("ar-JO",{useGrouping:false});
 const packaged=location.protocol==="file:";
 let config=null, catalogue=[], fav=new Set(), page=0, favoritesOnly=false,current=null,activeController=null,statusTimer=0,format="m3u8",base="",pendingRestore=null;
@@ -18,13 +18,13 @@ function status(text="",modal=false){by(modal?"source-status":"status").textCont
 function focus(el){if(!el)return;el.focus({preventScroll:true});if(channels.contains(el))el.scrollIntoView({block:"nearest",inline:"nearest"})}
 function openSources(){
  status("",true);
- if(!panel.open){if(panel.showModal)panel.showModal();else panel.setAttribute("open","");focus(by("profile"))}
+ if(!panel.open){try{panel.showModal()}catch{panel.setAttribute("open","")}focus(by("profile"))}
  by("reset").hidden=!config&&!read();
 }
 function closeSources(){if(panel.close)panel.close();else{panel.removeAttribute("open");focus(by("sources"))}}
 panel.addEventListener("close",()=>focus(by("sources")));
 function stop(){
- clearTimeout(statusTimer);video.pause();video.removeAttribute("src");video.load();current=null;
+ clearTimeout(statusTimer);video.pause();video.hidden=true;video.removeAttribute("src");video.load();current=null;
  paintPlayback();by("stage").hidden=false;
 }
 function showStage(title,note){by("stage-title").textContent=title;by("stage-note").textContent=note;by("stage").hidden=false}
@@ -43,7 +43,7 @@ function paintPlayback(){
 }
 function togglePlay(){
  if(!current)return;
- if(video.paused)video.play().catch(()=>status("تعذّر تشغيل البث. جرّب رابطًا مدعومًا من مزوّدك."));
+ if(video.paused){video.hidden=false;video.play().catch(()=>status("تعذّر تشغيل البث. جرّب رابطًا مدعومًا من مزوّدك."))}
  else video.pause();
 }
 function selectChannel(item){
@@ -52,7 +52,7 @@ function selectChannel(item){
  let url;
  try{url=item.demo?sample:api.streamURL(base,config.user,config.pass,item.id,format)}catch(e){status(e.message);return}
  clearTimeout(statusTimer);
- current=item;video.src=url;by("stage").hidden=true;status("جارٍ الاتصال بالبث…");
+ current=item;video.hidden=false;video.src=url;by("stage").hidden=true;status("جارٍ الاتصال بالبث…");
  paintPlayback();save();
  video.play().catch(()=>{if(current===item)status("تعذّر بدء البث. جرّب تشغيله مجددًا أو تأكد من دعم صيغة البث.")});
  statusTimer=setTimeout(()=>{if(current===item&&video.readyState<2)status("البث أخذ وقتًا. شيّك اتصال المزوّد أو جرّب قناة ثانية.")},12000);
@@ -62,7 +62,7 @@ for(const event of ["playing","pause","ended","waiting","error"]){
   paintPlayback();
   if(event==="playing"){clearTimeout(statusTimer);by("stage").hidden=true;status("")}
   if(event==="waiting"&&current)status("جارٍ تحميل البث…");
-  if(event==="error"&&current){clearTimeout(statusTimer);status("هذا البث ما اشتغل. ممكن الرابط منتهي أو صيغة البث غير مدعومة على جهازك.")}
+  if(event==="error"&&current){clearTimeout(statusTimer);video.hidden=true;showStage("تعذّر تشغيل الفيديو",current.demo?"تعذّر تشغيل المقطع المدمج على هذا الجهاز.":"قائمة القنوات موجودة. جرّب قناة ثانية أو شيّك صيغة البث.");status("المشغّل لم يتمكّن من فتح مصدر الفيديو.")}
  });
 }
 function normalize(value){return String(value).normalize("NFKC").replace(/[\u064B-\u065Fـ]/g,"").replace(/[أإآ]/g,"ا").toLowerCase().trim()}
@@ -157,7 +157,7 @@ by("reset").onclick=()=>{
 };
 by("allow-http").onchange=renderAccountState;
 by("browse").onclick=browse;by("favorites").onclick=favorites;by("sources").onclick=openSources;by("close").onclick=closeSources;
-by("demo").onclick=()=>selectChannel(demo);by("play").onclick=()=>{if(current&&!video.getAttribute("src"))selectChannel(current);else togglePlay()};by("star").onclick=toggleStar;
+by("demo").onclick=()=>selectChannel(demo);by("demo-sign").onclick=()=>{closeSources();selectChannel(demo)};by("play").onclick=()=>{if(current&&!video.getAttribute("src"))selectChannel(current);else togglePlay()};by("star").onclick=toggleStar;
 by("wide").onclick=()=>theater(!document.body.classList.contains("theater"));
 by("search").oninput=()=>{page=0;list()};by("groups").onchange=()=>{page=0;list()};
 by("page-prev").onclick=()=>{page--;list();focus(channels.querySelector("button"))};
@@ -206,5 +206,5 @@ if(remembered?.config?.remember){
  by("profile").value=cfg.name||"";by("username").value=cfg.user||"";by("server").value=cfg.server||"";by("remember").checked=true;by("allow-http").checked=!!cfg.allowHttp;
  fav=new Set(Array.isArray(remembered.favorites)?remembered.favorites:[]);pendingRestore=remembered;
  void signin({...cfg,allowHttp:packaged&&!!cfg.allowHttp},true);
-} else focus(by("sources"));
+} else openSources();
 })();
