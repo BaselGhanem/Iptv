@@ -3,7 +3,7 @@
 function serverURL(value,allowHttp){
  let url;try{url=new URL(String(value).trim())}catch{throw Error("اكتب رابط السيرفر كامل مع https:// والبورت إذا موجود.")}
  if(url.username||url.password||url.search||url.hash)throw Error("حط عنوان السيرفر لحاله، وبيانات الدخول بالخانات المنفصلة.");
- if(url.protocol!=="https:"&&!(url.protocol==="http:"&&allowHttp))throw Error("السيرفر لازم يكون HTTPS. لتلفزيونك فقط، في خيار HTTP غير المشفّر إذا المزوّد ما بدعم HTTPS.");
+ if(url.protocol!=="https:"&&!(url.protocol==="http:"&&allowHttp))throw Error("السيرفر لازم يكون HTTPS. إذا المزوّد أعطاك رابط HTTP فقط، اطلب منه عنوان HTTPS متوافق مع المتصفح.");
  url.pathname=url.pathname.replace(/\/(?:player_api\.php|get\.php)$/i,"").replace(/\/+$/,"")+"/";
  return url;
 }
@@ -27,6 +27,13 @@ async function readJSON(url,signal){
  if(!res.ok)throw Error("خادم المزوّد ما رجّع نتيجة. تأكد من الرابط والبورت.");
  try{return await res.json()}catch{throw Error("السيرفر ما ردّ بتنسيق اشتراك مدعوم. تأكد إنه يدعم Xtream Codes.")}
 }
+function providerTimestamp(value){
+ const text=String(value??"").trim();
+ if(!text||text==="0")return 0;
+ const parsed=/^\d{9,13}$/.test(text)?Number(text)*(text.length<=10?1000:1):
+  /^\d{4}-\d{2}-\d{2}T.{5,}(?:Z|[+-]\d{2}:?\d{2})$/i.test(text)?Date.parse(text):NaN;
+ return Number.isFinite(parsed)&&parsed>=Date.UTC(2000,0,1)&&parsed<=Date.UTC(2100,0,1)?parsed:0;
+}
 async function authenticate(config,signal){
  const base=serverURL(config.server,config.allowHttp), {user,pass}=config;
  const account=await readJSON(endpoint(base,user,pass),signal);
@@ -35,7 +42,7 @@ async function authenticate(config,signal){
  if(info.status&&String(info.status).toLowerCase()!=="active")throw Error("المزوّد رجّع إن الاشتراك مش فعّال.");
  const formats=Array.isArray(info.allowed_output_formats)?info.allowed_output_formats.map(f=>String(f).toLowerCase()):[];
  const format=formats.includes("m3u8")||!formats.length?"m3u8":formats.includes("ts")?"ts":null;
- return {base:base.href,format};
+ return {base:base.href,format,expiresAt:providerTimestamp(info.exp_date??info.expires_at??info.expiration_date),providerNow:providerTimestamp(account.server_info?.timestamp_now)};
 }
 async function live(config,signal){
  const base=serverURL(config.server,config.allowHttp),{user,pass}=config;

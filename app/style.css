@@ -484,3 +484,14 @@ body .being-ordered,body .being-ordered .resume-card{outline:2px solid #ff879a!i
 .flix-sound-hint{position:absolute;bottom:10vh;left:50%;transform:translateX(-50%);font:700 clamp(11px,1.65vh,19px) Almarai,Arial,sans-serif;color:#e8bcc4;white-space:nowrap}
 .flix-intro.flix-intro-audio-retry{animation:flix-intro-retry-exit 1.6s ease both}
 @keyframes flix-intro-retry-exit{0%,87%{opacity:1}100%{opacity:0}}
+
+.password-wrap{min-width:0;display:grid;gap:.31em}
+.password-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.38em;align-items:stretch}
+.password-control>input,.password-control>.tv-text-entry{width:100%;min-width:0}
+#password-visibility{display:grid;place-items:center;min-width:2.49em;padding:.35em;border-radius:.6em}
+#password-visibility svg,.subscription-duration svg{width:1.15em;height:1.15em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#password-visibility[aria-pressed="true"]{color:#ffc4cb;border-color:#d47e93}
+.subscription-duration{display:flex;align-items:center;gap:.7em;margin-top:.8em;padding:.5em .68em;border:1px solid #85576780;border-radius:.63em;background:#261e29;color:#ffe5ea;font:400 .85em Almarai,Arial,sans-serif}
+.subscription-duration svg{color:#ff9aac;flex:none}
+.subscription-duration>div{display:flex;gap:.45em .76em;align-items:baseline;flex-wrap:wrap}
+.subscription-duration small,.subscription-duration span{color:#d7b9c1;font-size:.8em}

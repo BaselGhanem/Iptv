@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.21";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.22";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -60,6 +60,40 @@ function initTvFields(){
 let section="live",catalogues={},seriesItem=null,libraryRequest=null,libraryBusy=false,libraryError="",hudTimer=0,lastLive=null;
 let config=null, catalogue=[], fav=new Set(), page=0, favoritesOnly=false,current=null,activeController=null,statusTimer=0,format="m3u8",base="";
 let routeTarget=null,routeVideoTimer=0,manualRefresh=null;
+let subscriptionKnown=false,subscriptionExpires=0,subscriptionReference=null,subscriptionCheckFailed=false;
+const subscriptionDay=86400000;
+function rememberSubscription(response){
+ subscriptionKnown=true;subscriptionExpires=response.expiresAt||0;subscriptionCheckFailed=false;
+ subscriptionReference=response.providerNow?{at:performance.now(),epoch:response.providerNow}:null;
+ paintSubscription();
+}
+function paintSubscription(){
+ const container=by("subscription-duration"),left=by("subscription-remaining"),date=by("subscription-expiry");
+ container.hidden=!config;if(!config)return;
+ date.hidden=!subscriptionExpires;
+ if(!subscriptionKnown){left.textContent=subscriptionCheckFailed?"تعذّر التحقق من المزوّد":"جارٍ التحقق من المزوّد…";return}
+ if(!subscriptionExpires){left.textContent="المزوّد ما أرسل تاريخ انتهاء";return}
+ const now=subscriptionReference?subscriptionReference.epoch+performance.now()-subscriptionReference.at:Date.now();
+ const diff=subscriptionExpires-now,days=Math.ceil(diff/subscriptionDay);
+ left.textContent=diff<=0?"انتهى الاشتراك":diff<subscriptionDay?"باقي أقل من يوم":days===1?"باقي يوم واحد":days===2?"باقي يومين":"باقي "+number.format(days)+(days<=10?" أيام":" يوم");
+ let expiry;
+ try{expiry=new Intl.DateTimeFormat("ar-JO",{timeZone:"Asia/Amman",day:"numeric",month:"long",year:"numeric"}).format(subscriptionExpires)}
+ catch{expiry=new Date(subscriptionExpires).toISOString().slice(0,10)}
+ date.textContent="تاريخ الانتهاء: "+expiry;
+}
+function showSubscription(){
+ paintSubscription();
+ if(!config||subscriptionKnown)return;
+ const active=config;subscriptionCheckFailed=false;paintSubscription();
+ void ensureSession().catch(()=>{if(config===active){subscriptionCheckFailed=true;paintSubscription()}});
+}
+function setPasswordVisible(visible){
+ const input=by("password"),eye=by("password-visibility"),label=visible?"إخفاء كلمة السر":"إظهار كلمة السر";
+ input.type=visible?"text":"password";
+ eye.setAttribute("aria-label",label);eye.setAttribute("title",label);eye.setAttribute("aria-pressed",String(visible));
+ eye.querySelector(".eye-slash").toggleAttribute("hidden",!visible);
+ paintTvField(input);
+}
 let playTheaterOrigin=null;
 let episodeReturn=null,sessionReady=false,sessionRequest=null,sessionAbort=null,searchTimer=0;
 function clearSession(){
@@ -75,7 +109,7 @@ function ensureSession(){
  const pending=(async()=>{
   const data=await api.authenticate(active,c.signal);
   if(config!==active||sessionAbort!==c)throw new DOMException("cancelled","AbortError");
-  base=data.base;format=data.format;sessionReady=true;save();
+  base=data.base;format=data.format;sessionReady=true;rememberSubscription(data);save();
  })();
  sessionRequest=pending;
  void pending.catch(()=>{}).finally(()=>{
@@ -518,7 +552,7 @@ const read=()=>{try{return JSON.parse(localStorage.getItem(storage))}catch{retur
 function forget(){try{localStorage.removeItem(storage)}catch{}}
 function save(){
  if(!config?.remember)return;
- try{localStorage.setItem(storage,JSON.stringify({config,favorites:[...fav].slice(0,15000),last:lastLive,format}))}
+ try{localStorage.setItem(storage,JSON.stringify({config,favorites:[...fav].slice(0,15000),last:lastLive,format,subscriptionKnown,subscriptionExpires}))}
  catch{status("ما قدرنا نحفظ الاشتراك محليًا.")}
 }
 function status(text="",modal=false){by(modal?"source-status":"status").textContent=text}
@@ -533,13 +567,14 @@ function focus(el){
  else if(r.top<box.top+3)scroller.scrollTop-=box.top-r.top+4;
 }
 function openSources(){
+ setPasswordVisible(false);
  if(by("update-dialog").open)by("update-dialog").close();
  status("",true);
  if(!panel.open){try{panel.showModal()}catch{panel.setAttribute("open","")}focus(by("profile"))}
  by("reset").hidden=!config&&!read();
 }
 function closeSources(){if(panel.close)panel.close();else{panel.removeAttribute("open");focus(by("settings"))}}
-panel.addEventListener("close",()=>{if(settingsFrom==="settings-account"){returnToSettings(settingsFrom);return}settingsFrom="";if(!by("home-screen").hidden&&homeCards.contains(document.activeElement))return;focus(by("home-screen").hidden?by("settings"):by("home-screen").querySelector("button"))});
+panel.addEventListener("close",()=>{setPasswordVisible(false);if(settingsFrom==="settings-account"){returnToSettings(settingsFrom);return}settingsFrom="";if(!by("home-screen").hidden&&homeCards.contains(document.activeElement))return;focus(by("home-screen").hidden?by("settings"):by("home-screen").querySelector("button"))});
 function stop(){
  clearTimeout(routeVideoTimer);
  saveProgress(true,video.ended);hasPlayed=false;resumeSeek=null;
@@ -1389,19 +1424,20 @@ function renderAccountState(){
  for(const field of tvFields.keys())paintTvField(field);
  const r=read();by("reset").hidden=!config&&!r;by("http-choice").hidden=!packaged;
  by("http-warning").hidden=!packaged||!by("allow-http").checked;
+ paintSubscription();
 
 }
 async function signin(proposed){
  if(activeController)activeController.abort();
  const c=new AbortController();activeController=c;
  const time=setTimeout(()=>c.abort(),13000);
- by("signin").disabled=true;status("بنتصل بمزوّدك…",true);
+ by("signin").disabled=true;setPasswordVisible(false);status("بنتصل بمزوّدك…",true);
  try{
   const result=await api.authenticate(proposed,c.signal);
   if(activeController!==c)return;
   cancelRoute();
   clearSession();resetPresentation();stop();fav=new Set();lastLive=null;viewCache=null;
-  config={...proposed,server:result.base};loadWatchHistory();base=result.base;format=result.format;sessionReady=true;
+  config={...proposed,server:result.base};loadWatchHistory();base=result.base;format=result.format;sessionReady=true;rememberSubscription(result);
   catalogue=[];catalogues={};section="live";seriesItem=null;libraryBusy=false;libraryError="";
   if(!config.remember){void replaceCatalogs({...config,remember:true},{});forget()}
   by("search").value="";by("groups").value="";favoritesOnly=false;page=0;
@@ -1421,10 +1457,11 @@ by("account-form").addEventListener("submit",e=>{
 by("reset").onclick=()=>{
  cancelRoute();
  if(activeController){activeController.abort();activeController=null}
- by("signin").disabled=false;if(config)void replaceCatalogs({...config,remember:true},{});forget();resetPresentation();stop();if(historyKey){try{localStorage.removeItem(historyKey);localStorage.removeItem(historyKey+":episodes");localStorage.removeItem(historyKey+":ordering")}catch{}}config=null;clearSession();viewCache=null;loadWatchHistory();lastLive=null;base="";catalogue=[];catalogues={};section="live";seriesItem=null;libraryBusy=false;libraryError="";if(libraryRequest){libraryRequest.abort();libraryRequest=null}fav=new Set();page=0;favoritesOnly=false;by("groups").value="";by("search").value="";HTMLFormElement.prototype.reset.call(by("account-form"));
+ by("signin").disabled=false;if(config)void replaceCatalogs({...config,remember:true},{});forget();resetPresentation();stop();if(historyKey){try{localStorage.removeItem(historyKey);localStorage.removeItem(historyKey+":episodes");localStorage.removeItem(historyKey+":ordering")}catch{}}config=null;clearSession();subscriptionKnown=false;subscriptionExpires=0;subscriptionReference=null;subscriptionCheckFailed=false;setPasswordVisible(false);viewCache=null;loadWatchHistory();lastLive=null;base="";catalogue=[];catalogues={};section="live";seriesItem=null;libraryBusy=false;libraryError="";if(libraryRequest){libraryRequest.abort();libraryRequest=null}fav=new Set();page=0;favoritesOnly=false;by("groups").value="";by("search").value="";HTMLFormElement.prototype.reset.call(by("account-form"));
  groups();list();renderAccountState();showStage("قنواتك في مكان واحد","أضف اشتراكك من المزوّد لعرض القنوات.");status("انشال الاشتراك المحفوظ من الجهاز.",true);
 };
 by("allow-http").onchange=renderAccountState;
+by("password-visibility").onclick=()=>setPasswordVisible(by("password").type==="password");
 by("home").onclick=goHome;for(const tile of document.querySelectorAll("[data-pick]"))tile.addEventListener("click",()=>openLibrary(tile.dataset.pick));
 by("browse").onclick=liveShortcut;by("movies").onclick=()=>openLibrary("movies");by("series").onclick=()=>openLibrary("series");by("back-series").onclick=backToSeries;by("favorites").onclick=favorites;by("close").onclick=closeSources;
 by("play").onclick=()=>{if(current&&(video.hidden||!video.getAttribute("src")))selectChannel(current);else togglePlay()};by("star").onclick=toggleStar;
@@ -1753,7 +1790,7 @@ function refreshUpdateBadge(){
 setInterval(refreshUpdateBadge,600000);
 window.addEventListener("online",refreshUpdateBadge);
 by("version").textContent=version;
-by("settings").onclick=()=>{if(!settingsPanel.open)settingsPanel.showModal();if(!manualRefresh)by("settings-catalogs").disabled=false;focus(by("settings-account"))};
+by("settings").onclick=()=>{if(!settingsPanel.open)settingsPanel.showModal();showSubscription();if(!manualRefresh)by("settings-catalogs").disabled=false;focus(by("settings-account"))};
 by("settings-catalogs").onclick=refreshCatalogs;
 by("settings-close").onclick=()=>settingsPanel.close();
 settingsPanel.addEventListener("close",()=>{if(!panel.open&&!updatePanel.open)focus(by("settings"))});
@@ -1951,6 +1988,9 @@ if(remembered?.config?.remember){
  try{
   const allowHttp=packaged&&!!cfg.allowHttp;
   if(remembered.format==="ts"||remembered.format==="m3u8")format=remembered.format;
+  subscriptionKnown=remembered.subscriptionKnown===true;
+  const expires=Number(remembered.subscriptionExpires);
+  subscriptionExpires=Number.isFinite(expires)&&expires>=Date.UTC(2000,0,1)&&expires<=Date.UTC(2100,0,1)?expires:0;
   config={...cfg,allowHttp,server:api.serverURL(cfg.server,allowHttp).href};base=config.server;
   by("profile").value=cfg.name||"";by("username").value=cfg.user||"";by("server").value=cfg.server||"";
   by("remember").checked=true;by("allow-http").checked=allowHttp;

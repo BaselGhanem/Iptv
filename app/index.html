@@ -97,10 +97,10 @@
   <div class="fields">
    <label>اسم للاشتراك <span>(اختياري)</span><input id="profile" maxlength="65" placeholder="بيتي"></label>
    <label>اسم المستخدم<input id="username" dir="ltr" autocomplete="off" required maxlength="150" spellcheck="false"></label>
-   <label>كلمة السر <input id="password" type="password" dir="ltr" autocomplete="off" required maxlength="200"></label>
+   <div class="password-wrap"><label for="password">كلمة السر</label><div class="password-control"><input id="password" type="password" dir="ltr" aria-label="كلمة السر" autocomplete="off" required maxlength="200"><button id="password-visibility" type="button" aria-controls="password" aria-pressed="false" aria-label="إظهار كلمة السر" title="إظهار كلمة السر"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.4"/><path class="eye-slash" d="m4 4 16 16" hidden/></svg></button></div></div>
    <label>رابط السيرفر مع البورت إن وجد<input id="server" type="url" inputmode="url" dir="ltr" placeholder="https://provider.example:443" required maxlength="400" spellcheck="false"></label>
   </div>
-  <div class="checks"><label><input id="remember" type="checkbox"> تذكّر الاشتراك على هذا التلفزيون</label><label id="http-choice" hidden><input id="allow-http" type="checkbox"> مزوّدي يستخدم HTTP غير المشفّر</label></div>
+  <div class="checks"><label><input id="remember" type="checkbox"> تذكّر الاشتراك على هذا الجهاز</label><label id="http-choice" hidden><input id="allow-http" type="checkbox"> مزوّدي يستخدم HTTP غير المشفّر</label></div>
   <p class="http-warning" id="http-warning" hidden>HTTP ببعت اسم المستخدم وكلمة السر بدون تشفير. استخدم HTTPS إذا مزوّدك بدعمه.</p>
   <div class="input-line"><button id="signin" class="bright" type="submit">دخول</button><button class="danger" id="reset" type="button" hidden>إزالة الاشتراك من الجهاز</button></div>
  </form>
@@ -115,11 +115,15 @@
 </dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title">
  <div class="modal-head"><div><p class="eyebrow">Basel Flix · IPTV</p><h2 id="settings-title">الإعدادات</h2></div><button id="settings-close" type="button">إغلاق</button></div>
- <div class="settings-actions"><button id="settings-account" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v12H4zM4 10h16M7 14h4"/></svg><strong>الاشتراك</strong><small>بيانات الدخول والمزوّد</small></button><button id="settings-refresh" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6v5h-5m4.4-.5a7.5 7.5 0 1 0 .3 3.7"/></svg><strong>تحديث التطبيق</strong><small>تحقّق من النسخة الجديدة</small></button><button id="settings-catalogs" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 11h12M4 16h7m7-4v7m-3-3 3 3 3-3"/></svg><strong>تحديث القوائم</strong><small>جلب آخر المحتوى من المزوّد</small></button></div><p id="catalog-refresh-status" role="status"></p>
+ <div class="settings-actions"><button id="settings-account" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v12H4zM4 10h16M7 14h4"/></svg><strong>الاشتراك</strong><small>بيانات الدخول والمزوّد</small></button><button id="settings-refresh" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6v5h-5m4.4-.5a7.5 7.5 0 1 0 .3 3.7"/></svg><strong>تحديث التطبيق</strong><small>تحقّق من النسخة الجديدة</small></button><button id="settings-catalogs" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 11h12M4 16h7m7-4v7m-3-3 3 3 3-3"/></svg><strong>تحديث القوائم</strong><small>جلب آخر المحتوى من المزوّد</small></button></div><aside id="subscription-duration" class="subscription-duration" hidden aria-label="مدة الاشتراك">
+ <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+ <div><small>مدة الاشتراك</small><strong id="subscription-remaining" role="status"></strong><span id="subscription-expiry"></span></div>
+</aside>
+<p id="catalog-refresh-status" role="status"></p>
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.21"</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.22"</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>
