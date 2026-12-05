@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.14";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.15";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -360,7 +360,7 @@ function paintSpot(item,loading=false){
  slot.hidden=!active;document.body.classList.toggle("show-spot",active);
  if(!active)return;
  const info=spotInfo(item);
- by("spot-label").textContent=item?section==="episodes"?(seriesItem?.name||"المسلسل"):item.kind==="series"?"مسلسل":"فيلم":"مكتبة عرونة الأمورة";
+ by("spot-label").textContent=item?section==="episodes"?(seriesItem?.name||"المسلسل"):item.kind==="series"?"مسلسل":"فيلم":"مكتبة Basel Flix";
  by("spot-title").textContent=item?.kind==="episode"?episodeLabel(item).title:channelName(item)||titles[section];
  const meta=[info.year,naturalGenre(info.genre)||(item?.group?groupName(item.group):""),info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
  by("spot-meta").textContent=meta;by("spot-meta").hidden=!meta;
@@ -441,8 +441,8 @@ function openSources(){
  if(!panel.open){try{panel.showModal()}catch{panel.setAttribute("open","")}focus(by("profile"))}
  by("reset").hidden=!config&&!read();
 }
-function closeSources(){if(panel.close)panel.close();else{panel.removeAttribute("open");focus(by("sources"))}}
-panel.addEventListener("close",()=>{if(settingsFrom==="settings-account"&&by("home-screen").hidden){returnToSettings(settingsFrom);return}settingsFrom="";if(!by("home-screen").hidden&&homeCards.contains(document.activeElement))return;focus(by("home-screen").hidden?by("sources"):by("home-screen").querySelector("button"))});
+function closeSources(){if(panel.close)panel.close();else{panel.removeAttribute("open");focus(by("settings"))}}
+panel.addEventListener("close",()=>{if(settingsFrom==="settings-account"){returnToSettings(settingsFrom);return}settingsFrom="";if(!by("home-screen").hidden&&homeCards.contains(document.activeElement))return;focus(by("home-screen").hidden?by("settings"):by("home-screen").querySelector("button"))});
 function stop(){
  clearTimeout(routeVideoTimer);
  saveProgress(true,video.ended);hasPlayed=false;resumeSeek=null;
@@ -949,9 +949,9 @@ function theater(enabled){
  clearTimeout(hudTimer);paintVideoFocus();
  if(enabled){if(!by("play").disabled)focus(by("play"));showHUD()}
 }
-function showLibrary(){by("home-screen").hidden=true;by("library-layout").hidden=false}
-function goHome(){closeResumePage(false);playTheaterOrigin=null;cancelRoute();clearTimeout(searchTimer);searchTimer=0;episodeReturn=null;resumeIntent++;categoryTrail.clear();liveFilterResults=false;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;paintResumeShelf();focus(by("home-screen").querySelector("button"))}
-function browse(){if(panel.open)closeSources();showLibrary();theater(false);focus(channels.querySelector('[aria-current=true]')||channels.querySelector("button")||by("sources"))}
+function showLibrary(){document.body.classList.remove("on-home");by("home-screen").hidden=true;by("library-layout").hidden=false}
+function goHome(){closeResumePage(false);playTheaterOrigin=null;cancelRoute();clearTimeout(searchTimer);searchTimer=0;episodeReturn=null;resumeIntent++;categoryTrail.clear();liveFilterResults=false;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;document.body.classList.add("on-home");paintResumeShelf();focus(by("home-screen").querySelector("button"))}
+function browse(){if(panel.open)closeSources();showLibrary();theater(false);focus(channels.querySelector('[aria-current=true]')||channels.querySelector("button")||by("settings"))}
 function libraryRender(){
  clearTimeout(searchTimer);searchTimer=0;viewCache=null;by("search").value="";by("groups").value="";page=0;favoritesOnly=false;groups();list();
 }
@@ -1146,7 +1146,7 @@ by("reset").onclick=()=>{
 };
 by("allow-http").onchange=renderAccountState;
 by("home").onclick=goHome;for(const tile of document.querySelectorAll("[data-pick]"))tile.addEventListener("click",()=>openLibrary(tile.dataset.pick));
-by("browse").onclick=liveShortcut;by("movies").onclick=()=>openLibrary("movies");by("series").onclick=()=>openLibrary("series");by("back-series").onclick=backToSeries;by("favorites").onclick=favorites;by("sources").onclick=openSources;by("close").onclick=closeSources;
+by("browse").onclick=liveShortcut;by("movies").onclick=()=>openLibrary("movies");by("series").onclick=()=>openLibrary("series");by("back-series").onclick=backToSeries;by("favorites").onclick=favorites;by("close").onclick=closeSources;
 by("demo").onclick=()=>selectChannel(demo);by("demo-sign").onclick=()=>{closeSources();selectChannel(demo)};by("play").onclick=()=>{if(current&&(video.hidden||!video.getAttribute("src")))selectChannel(current);else togglePlay()};by("star").onclick=toggleStar;
 function leaveTheater(){
  const origin=playTheaterOrigin;playTheaterOrigin=null;theater(false);
@@ -1427,7 +1427,24 @@ async function checkFreshVersion(){
  finally{clearTimeout(timer)}
 }
 const updatePanel=by("update-dialog"),settingsPanel=by("settings-dialog");
-let currentOffer=null;
+let currentOffer=null,updateProbe=null;
+function probeUpdate(){
+ if(!updateProbe){
+  updateProbe=checkFreshVersion().then(offer=>{
+   const button=by("updates");
+   by("update-badge").hidden=!offer;
+   button.setAttribute("aria-label",offer?"تحديث التطبيق، تحديث واحد متاح":"تحديث التطبيق");
+   return offer;
+  }).finally(()=>{updateProbe=null});
+ }
+ return updateProbe;
+}
+function refreshUpdateBadge(){
+ if(window.MawjaUpdates&&!document.hidden)void probeUpdate().catch(()=>{});
+}
+setTimeout(refreshUpdateBadge,2100);
+setInterval(refreshUpdateBadge,600000);
+window.addEventListener("online",refreshUpdateBadge);
 by("version").textContent=version;
 by("settings").onclick=()=>{if(!settingsPanel.open)settingsPanel.showModal();if(!manualRefresh)by("settings-catalogs").disabled=false;focus(by("settings-account"))};
 by("settings-catalogs").onclick=refreshCatalogs;
@@ -1442,7 +1459,7 @@ by("updates").onclick=async()=>{
  msg.textContent="جارٍ فحص أحدث نسخة…";link.hidden=true;apply.hidden=true;currentOffer=null;
  try{
   if(!window.MawjaUpdates)throw Error("التحديث المباشر متاح من النسخة المثبتة.");
-  currentOffer=await checkFreshVersion();
+  currentOffer=await probeUpdate();
   if(currentOffer){
    msg.textContent="نسخة "+currentOffer.version+" متاحة. اضغط تحديث الآن.";
    apply.hidden=false;focus(apply);
@@ -1511,7 +1528,86 @@ document.addEventListener("visibilitychange",homeMotion);
 if(reduce.addEventListener)reduce.addEventListener("change",homeMotion);
 else if(reduce.addListener)reduce.addListener(homeMotion);
 homeMotion();
-document.title="عرونة الأمورة";initTvFields();
+// Display Amman wall time from the network, independent of the TV's clock and timezone database.
+const onlineClock=by("internet-clock");
+const clockSources=[
+ ["https://timeapi.io/api/Time/current/zone?timeZone=Asia%2FAmman",d=>d.timeZone==="Asia/Amman"?d.dateTime:null],
+ ["https://worldtime.timezone.io/api/timezone/Asia/Amman",d=>d.timezone==="Asia/Amman"?d.datetime:null]
+];
+let clockBase=null,clockTimer=0,clockSyncing=false;
+function paintInternetClock(){
+ if(!clockBase)return;
+ const time=new Date(clockBase.wall+performance.now()-clockBase.at);
+ const pad=n=>String(n).padStart(2,"0"),h=time.getUTCHours();
+ const text=pad(h%12||12)+":"+pad(time.getUTCMinutes())+":"+pad(time.getUTCSeconds())+(h<12?" AM":" PM");
+ if(onlineClock.textContent!==text)onlineClock.textContent=text;
+}
+async function syncInternetClock(){
+ if(clockSyncing)return;
+ clockSyncing=true;clearTimeout(clockTimer);
+ let success=false;
+ try{
+  for(const [url,readTime] of clockSources){
+   const c=new AbortController(),start=performance.now(),timer=setTimeout(()=>c.abort(),5500);
+   try{
+    const response=await fetch(url+(url.includes("?")?"&":"?")+"_="+Math.random().toString(36).slice(2),{signal:c.signal,cache:"no-store",credentials:"omit",redirect:"error",referrerPolicy:"no-referrer"});
+    if(!response.ok)continue;
+    const raw=readTime(await response.json()),parts=typeof raw==="string"&&/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(\.\d+)?/.exec(raw);
+    if(!parts)continue;
+    const wall=Date.parse(parts[1]+(parts[2]||".000").slice(0,4)+"Z"),at=performance.now();
+    if(!Number.isFinite(wall))continue;
+    clockBase={wall:wall+Math.min(1750,(at-start)/2),at};
+    onlineClock.title="توقيت عمّان · متزامن من الإنترنت";
+    paintInternetClock();success=true;break;
+   }catch{}
+   finally{clearTimeout(timer)}
+  }
+ }finally{
+  if(!success)onlineClock.title=clockBase?"توقيت عمّان · من آخر مزامنة":"تعذّرت مزامنة توقيت عمّان";
+  clockSyncing=false;clockTimer=setTimeout(syncInternetClock,success?600000:60000);
+ }
+}
+setInterval(paintInternetClock,250);
+window.addEventListener("online",syncInternetClock);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void syncInternetClock()});
+void syncInternetClock();
+
+const intro=by("flix-intro"),introSound=by("flix-intro-sound");
+let introTimer=0,introAudioURL="";
+function playIntroSound(){
+ try{
+  const asset=introSound.dataset.sound;
+  if(asset.startsWith("wav64:")){
+   const raw=atob(asset.slice(6)),buf=new Uint8Array(raw.length);
+   for(let i=0;i<raw.length;i++)buf[i]=raw.charCodeAt(i);
+   introAudioURL=URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+  }
+  introSound.src=introAudioURL||asset;
+  introSound.volume=.62;
+  const played=introSound.play();
+  if(played?.catch)played.catch(()=>{});
+ }catch{}
+}
+function stopIntroSound(){
+ introSound.pause();introSound.removeAttribute("src");
+ if(introAudioURL){URL.revokeObjectURL(introAudioURL);introAudioURL=""}
+}
+
+function dismissIntro(){
+ if(intro.hidden)return;
+ intro.hidden=true;clearTimeout(introTimer);stopIntroSound();
+ document.removeEventListener("keydown",dismissIntro,true);
+ document.removeEventListener("pointerdown",dismissIntro,true);
+}
+if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)dismissIntro();
+else{
+ intro.addEventListener("animationend",e=>{if(e.target===intro)dismissIntro()});
+ introTimer=setTimeout(dismissIntro,1900);playIntroSound();
+ document.addEventListener("keydown",dismissIntro,true);
+ document.addEventListener("pointerdown",dismissIntro,true);
+}
+
+document.title="Basel Flix";initTvFields();
 const remembered=read();
 if(remembered?.config?.remember){
  const cfg=remembered.config;

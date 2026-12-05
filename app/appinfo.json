@@ -1,10 +1,10 @@
 {
   "id": "com.baselghanem.mawja",
-  "version": "1.4.14",
+  "version": "1.4.15",
   "vendor": "Basel Ghanem",
   "type": "web",
   "main": "index.html",
-  "title": "عرونة الأمورة",
+  "title": "Basel Flix",
   "icon": "icon.png",
   "largeIcon": "largeIcon.png",
   "bgColor": "#091018",
