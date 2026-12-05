@@ -27,7 +27,7 @@ async function readJSON(url,signal){
  if(!res.ok)throw Error("خادم المزوّد ما رجّع نتيجة. تأكد من الرابط والبورت.");
  try{return await res.json()}catch{throw Error("السيرفر ما ردّ بتنسيق اشتراك مدعوم. تأكد إنه يدعم Xtream Codes.")}
 }
-async function connect(config,signal){
+async function authenticate(config,signal){
  const base=serverURL(config.server,config.allowHttp), {user,pass}=config;
  const account=await readJSON(endpoint(base,user,pass),signal);
  const info=account?.user_info;
@@ -35,7 +35,10 @@ async function connect(config,signal){
  if(info.status&&String(info.status).toLowerCase()!=="active")throw Error("المزوّد رجّع إن الاشتراك مش فعّال.");
  const formats=Array.isArray(info.allowed_output_formats)?info.allowed_output_formats.map(f=>String(f).toLowerCase()):[];
  const format=formats.includes("m3u8")||!formats.length?"m3u8":formats.includes("ts")?"ts":null;
- if(!format)throw Error("المزوّد ما يدعم صيغة HLS أو MPEG-TS لهذا الاشتراك.");
+ return {base:base.href,format};
+}
+async function live(config,signal){
+ const base=serverURL(config.server,config.allowHttp),{user,pass}=config;
  const [streams,categories]=await Promise.all([
   readJSON(endpoint(base,user,pass,"get_live_streams"),signal),
   readJSON(endpoint(base,user,pass,"get_live_categories"),signal).catch(()=>[])
@@ -51,7 +54,7 @@ async function connect(config,signal){
   items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,poster:[item.stream_icon,item.logo,item.logo_url,item.channel_logo,item.tv_logo,item.icon,item.thumbnail].map(v=>artwork(v,base,config.allowHttp)).find(Boolean)||""});
   if(items.length>=15000)break;
  }
- return {base:base.href,format,items};
+ return items;
 }
 const idOf=v=>/^\d{1,20}$/.test(String(v))?String(v):null;
 const tidy=(v,max)=>(typeof v==="string"||typeof v==="number")&&!/^(?:n\/?a|null|undefined)$/i.test(String(v).trim())?String(v).trim().slice(0,max):"";
@@ -124,5 +127,5 @@ async function episodes(config,series,signal){
  }
  return out.sort((a,b)=>a.season-b.season||a.episode-b.episode);
 }
-window.MawjaProvider={serverURL,streamURL,connect,library,episodes,details};
+window.MawjaProvider={serverURL,streamURL,authenticate,live,library,episodes,details};
 })();
