@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.10";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.11";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -1329,6 +1329,7 @@ window.addEventListener("popstate",()=>{
 const backObserver=new MutationObserver(syncBackGuard);
 backObserver.observe(by("library-layout"),{attributes:true,attributeFilter:["hidden"]});
 for(const dlg of document.querySelectorAll("dialog"))backObserver.observe(dlg,{attributes:true,attributeFilter:["open"]});
+let categoryExitRepeat=false;
 document.addEventListener("keydown",e=>{
  if(e.defaultPrevented||e.ctrlKey||e.metaKey)return;
  if(e.repeat&&(e.key==="Enter"||e.keyCode===13)&&document.activeElement?.matches(".channel[data-id]")){e.preventDefault();return}
@@ -1347,13 +1348,17 @@ document.addEventListener("keydown",e=>{
  }
  const dir=dirs[e.key]||dirs[e.keyCode];
  if(!dir)return;
+ if(!e.repeat)categoryExitRepeat=false;
+ if(dir==="left"&&e.repeat&&categoryExitRepeat){e.preventDefault();return}
+ if(dir==="left"&&category.open&&editingField!==categoryQuery&&category.contains(document.activeElement)){
+  e.preventDefault();categoryExitRepeat=true;category.close();return;
+ }
  if((dir==="up"||dir==="down")&&current?.kind==="live"&&section==="live"&&
     (document.body.classList.contains("theater")||document.activeElement===by("video-surface"))&&!document.querySelector("dialog[open]")){
   e.preventDefault();if(!e.repeat)zapChannel(dir==="up"?-1:1);return;
  }
  const active=document.activeElement,search=by("search"),categoryToggle=by("category-toggle"),videoSurface=by("video-surface"),spot=by("spot-open");
  if(dir==="left"&&active===tvFields.get(search)?.button&&!categoryToggle.hidden){e.preventDefault();focus(categoryToggle);return}
- if(dir==="left"&&category.open&&active===tvFields.get(categoryQuery)?.button){e.preventDefault();focus(by("category-close"));return}
  if(dir==="left"&&active===search){
   const rtl=getComputedStyle(search).direction==="rtl";
   const atEdge=!search.value||(search.selectionStart===search.selectionEnd&&search.selectionEnd===(rtl?search.value.length:0));
@@ -1364,7 +1369,6 @@ document.addEventListener("keydown",e=>{
   const target=!videoSurface.hidden?videoSurface:spot.getClientRects().length?spot:null;
   if(target){e.preventDefault();returnCard=categoryToggle;focus(target);return}
  }
- if(dir==="left"&&category.open&&active===categoryQuery&&!categoryQuery.value){e.preventDefault();focus(by("category-close"));return}
  if(active?.tagName==="INPUT"&&active.type!=="checkbox"&&(dir==="left"||dir==="right"))return;
  e.preventDefault();move(dir);
 });
