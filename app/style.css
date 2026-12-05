@@ -241,18 +241,19 @@ body{isolation:isolate}
 #updates svg{width:1.12em;height:1.12em;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 #updates:focus svg{animation:reel-spin .54s cubic-bezier(.19,1,.22,1)}
 @keyframes reel-spin{from{transform:rotate(-52deg)}to{transform:rotate(0)}}
-body button:focus,body input:focus,body select:focus,body textarea:focus,body a[href]:focus{outline:none;border-color:transparent;animation:flame-landing .75s cubic-bezier(.13,.68,.19,1) both;box-shadow:inset 0 -12px 19px -16px #ffad62,0 7px 14px -10px #ff773e}
-body .poster-layout .channel:focus,body .top nav button:focus{outline:none;border-color:transparent;box-shadow:inset 0 -12px 19px -16px #ffad62,0 7px 14px -10px #ff773e;background-color:#30303a}
-.home-tile:focus::before{background:linear-gradient(0deg,#140b17b4,transparent 74%),linear-gradient(115deg,transparent 32%,#ffb76740 48%,#ff704014 60%,transparent 73%);background-size:auto,210% 100%;animation:flame-sweep .86s ease-out both}
+/* Paint the light once and move the layer, not the shadow or gradient. */
+body button:focus,body input:focus,body select:focus,body textarea:focus,body a[href]:focus{outline:none;border-color:transparent;box-shadow:inset 0 -10px 16px -13px #ffb477,0 6px 13px -10px #ff874d}
+body .poster-layout .channel:focus,body .top nav button:focus{outline:none;border-color:transparent;box-shadow:inset 0 -10px 16px -13px #ffb477,0 6px 13px -10px #ff874d;background-color:#30303a}
+.channel{position:relative;overflow:hidden;isolation:isolate}
+.home-tile:focus::before,.channel:focus::after{content:"";position:absolute;inset:auto -9% -8% auto;width:82%;height:58%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 52% 87%,#ff985f70 0%,#ff6a3c35 27%,transparent 69%);transform:translate3d(-29%,0,0);opacity:.75;animation:ember-glide .24s cubic-bezier(.19,.69,.25,1) both;will-change:transform,opacity}
+.channel:focus::after{width:100%;height:150%;inset:auto -8% -34% auto}
 .home-tile:focus svg{color:#ffe7b8;stroke:#ffe6b7;opacity:1}
-@keyframes flame-landing{
- 0%{box-shadow:inset 0 -26px 32px -18px #ff986b,0 14px 36px -12px #ff683aa0}
- 30%{box-shadow:inset 0 -19px 32px -17px #ffc078,0 12px 28px -10px #ff8d5d90}
- 100%{box-shadow:inset 0 -12px 22px -14px #ffbd78,0 8px 21px -11px #fa824f90}
+@keyframes ember-glide{
+ from{transform:translate3d(12%,5%,0);opacity:.18}
+ to{transform:translate3d(-29%,0,0);opacity:.75}
 }
-@keyframes flame-sweep{from{background-position:0 0,107% 0}to{background-position:0 0,18% 0}}
 @media(prefers-reduced-motion:reduce){
- #cinema-bg::before,body button:focus,body input:focus,body select:focus,body textarea:focus,body a[href]:focus,.home-tile:focus::before,#updates:focus svg{animation:none}
+ #cinema-bg::before,.home-tile:focus::before,.channel:focus::after,#updates:focus svg{animation:none}
 }
 @media(forced-colors:active){body button:focus,body input:focus,body select:focus,body a[href]:focus{outline:2px solid Highlight}}
 
