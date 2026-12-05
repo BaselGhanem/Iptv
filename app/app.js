@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.12";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.13";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -151,7 +151,7 @@ function saveProgress(force=false,finished=false){
  if(old&&watchHistory[key]?.item?.id===current.id&&old.finished===finished&&Math.abs(old.position-seconds)<.25)return;
  lastProgressWrite=now;
  watchHistory[key]={item:serial(current),series:current.kind==="episode"?serial(seriesItem):null,position:seconds,
-  length:Number.isFinite(max)?max:0,updated:now,finished:finished||video.ended,next:null};
+  length:Number.isFinite(max)?max:0,updated:now,finished:finished||video.ended,next:null,dismissed:!!watchHistory[key]?.dismissed};
  if(watchHistory[key].finished&&current.kind==="episode"){
   const i=catalogue.findIndex(x=>itemKey(x)===itemKey(current));
   if(i>=0)watchHistory[key].next=serial(catalogue[i+1]);
@@ -176,10 +176,10 @@ function applyResume(){
  try{video.currentTime=saved.position;if(Math.abs(video.currentTime-saved.position)<.75)resumeSeek=null}catch{}
 }
 const resumePanel=by("resume-shelf"),resumeToggle=by("resume-toggle"),resumeItems=by("resume-items");
-let resumeArtObserver=null;
+let resumeArtObserver=null,lastDismissed=null;
 function resumeEntries(){
  const scope=section==="movies"?"movie":section==="series"?"episode":"";
- return scope?Object.entries(watchHistory).filter(([,entry])=>entry?.item?.kind===scope&&(!entry.finished||entry.next))
+ return scope?Object.entries(watchHistory).filter(([,entry])=>entry?.item?.kind===scope&&!entry.dismissed&&(!entry.finished||entry.next))
   .sort((a,b)=>b[1].updated-a[1].updated):[];
 }
 function paintResumeShelf(){
@@ -187,9 +187,18 @@ function paintResumeShelf(){
  resumeToggle.hidden=!entries.length;
 }
 function openResumePanel(){
- const entries=resumeEntries();
- if(!entries.length||!resumePanel.hidden)return;
- resumeItems.textContent="";
+ if(!resumeEntries().length||!resumePanel.hidden)return;
+ lastDismissed=null;by("resume-undo").hidden=true;
+ resumePanel.hidden=false;document.body.classList.add("resume-view");resumeToggle.setAttribute("aria-expanded","true");
+ drawResumeCards();resumeItems.scrollTop=0;
+ focus(resumeItems.querySelector(".resume-card")||by("resume-close"));
+}
+function drawResumeCards(){
+ if(resumeArtObserver){resumeArtObserver.disconnect();resumeArtObserver=null}
+ const entries=resumeEntries();resumeItems.textContent="";
+ const note=by("resume-feedback");
+ note.hidden=!!entries.length;note.textContent=entries.length?"":"ما في عناوين بقائمة كمّل المشاهدة.";
+ if(!entries.length)return;
  const artByKey=new Map(entries.map(([,entry])=>[itemKey(entry.series||entry.item),""]));
  for(const item of catalogue){const key=itemKey(item);if(artByKey.has(key)){artByKey.set(key,item.poster||descriptions.get(key)?.poster);}}
  const fallback=section==="movies"?"◇":"▤";
@@ -215,11 +224,30 @@ function openResumePanel(){
    progress.setAttribute("aria-label","تقدّم المشاهدة");button.append(progress);
   }
   button.onclick=()=>{closeResumePage(false);void resumeFrom(entry)};
-  resumeItems.append(button);
+  const remove=document.createElement("button"),tile=document.createElement("article");
+  tile.className="resume-entry";remove.className="resume-remove";remove.type="button";
+  remove.setAttribute("aria-label","إزالة "+title.textContent+" من كمّل المشاهدة");
+  remove.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16m-10 0V4h4v3m4 0-.7 13H6.7L6 7m4 4v5m4-5v5"/></svg><span>إزالة</span>';
+  remove.onclick=()=>dismissResume(key,tile);
+  tile.append(button,remove);resumeItems.append(tile);
  }
- resumePanel.hidden=false;document.body.classList.add("resume-view");resumeToggle.setAttribute("aria-expanded","true");
- resumeItems.scrollTop=0;focus(resumeItems.querySelector("button")||by("resume-close"));
 }
+function dismissResume(key,tile){
+ const entry=watchHistory[key];if(!entry||entry.dismissed)return;
+ const i=Array.from(resumeItems.children).indexOf(tile),scroll=resumeItems.scrollTop;
+ entry.dismissed=true;lastDismissed=key;storeCheckpoints();paintResumeShelf();
+ by("resume-undo").hidden=false;
+ drawResumeCards();resumeItems.scrollTop=scroll;
+ const next=resumeItems.children[Math.min(i,resumeItems.children.length-1)];
+ focus(next?.querySelector(".resume-card")||by("resume-undo"));
+}
+by("resume-undo").onclick=()=>{
+ const key=lastDismissed,entry=key&&watchHistory[key];
+ if(entry){entry.dismissed=false;storeCheckpoints();paintResumeShelf()}
+ lastDismissed=null;by("resume-undo").hidden=true;
+ drawResumeCards();
+ focus([...resumeItems.querySelectorAll(".resume-card")].find(b=>b.dataset.resumeKey===key)||by("resume-close"));
+};
 resumeToggle.onclick=openResumePanel;
 by("resume-close").onclick=()=>closeResumePage();
 function closeResumePage(restore=true){
@@ -228,7 +256,7 @@ function closeResumePage(restore=true){
  if(resumeArtObserver){resumeArtObserver.disconnect();resumeArtObserver=null}
  resumeItems.textContent="";
  resumeToggle.setAttribute("aria-expanded","false");
- if(restore&&!resumeToggle.hidden&&!by("library-layout").hidden)focus(resumeToggle);
+ if(restore&&!by("library-layout").hidden)focus(!resumeToggle.hidden?resumeToggle:channels.querySelector("button")||by("category-toggle"));
 }
 async function resumeFrom(entry){
  if(!config)return;
@@ -474,6 +502,8 @@ function selectChannel(item,restart=false){
  let url;
  try{url=item.demo?sample:api.streamURL(base,config.user,config.pass,item.id,item.ext||format,item.kind||"live")}catch(e){status(e.message);return}
  saveProgress(true,video.ended);hasPlayed=false;lastProgressWrite=0;
+ const seen=watchHistory[watchKey(item)];
+ if(seen?.dismissed){seen.dismissed=false;storeCheckpoints();paintResumeShelf()}
  const checkpoint=checkpointFor(item);
  if(restart&&checkpoint?.item?.id===item.id){
   checkpoint.position=0;checkpoint.finished=false;checkpoint.next=null;checkpoint.updated=Date.now();
@@ -1184,13 +1214,21 @@ function move(direction){
   return;
  }
  if(!resumePanel.hidden&&!document.querySelector("dialog[open]")){
-  const cards=resumeItems.children, i=[...cards].indexOf(active);
-  if(i<0){if(direction==="down")focus(cards[0]);return}
+  const cards=resumeItems.children,tile=active.closest(".resume-entry"),i=[...cards].indexOf(tile);
+  if(i<0){
+   if(direction==="down")focus(cards[0]?.querySelector(".resume-card"));
+   if(direction==="left"&&active===by("resume-undo"))focus(by("resume-close"));
+   if(direction==="right"&&active===by("resume-close")&&!by("resume-undo").hidden)focus(by("resume-undo"));
+   return;
+  }
+  const removing=active.matches(".resume-remove");
+  if(direction==="down"&&!removing){focus(tile.querySelector(".resume-remove"));return}
+  if(direction==="up"&&removing){focus(tile.querySelector(".resume-card"));return}
   const cols=getComputedStyle(resumeItems).gridTemplateColumns.split(" ").length;
   const offset={left:1,right:-1,up:-cols,down:cols}[direction],next=i+offset;
   if(direction==="up"&&next<0){focus(by("resume-close"));return}
   if((direction==="left"||direction==="right")&&Math.floor(i/cols)!==Math.floor(next/cols))return;
-  if(cards[next])focus(cards[next]);
+  if(cards[next])focus(cards[next].querySelector(removing&&(direction==="left"||direction==="right")?".resume-remove":".resume-card"));
   return;
  }
  const liveGroups=by("live-group-options");
@@ -1332,7 +1370,7 @@ for(const dlg of document.querySelectorAll("dialog"))backObserver.observe(dlg,{a
 let categoryExitRepeat=false;
 document.addEventListener("keydown",e=>{
  if(e.defaultPrevented||e.ctrlKey||e.metaKey)return;
- if(e.repeat&&(e.key==="Enter"||e.keyCode===13)&&document.activeElement?.matches(".channel[data-id]")){e.preventDefault();return}
+ if(e.repeat&&(e.key==="Enter"||e.keyCode===13)&&document.activeElement?.matches(".channel[data-id],#resume-shelf button")){e.preventDefault();return}
  if(document.activeElement?.matches(".tv-text-entry")&&(e.key==="Enter"||e.key===" "||e.keyCode===13)){
   e.preventDefault();if(!e.repeat)document.activeElement.click();return;
  }

@@ -440,3 +440,10 @@ body.tv-package #cinema-bg::before{inset:0;animation-name:tv-aurora-drift}
 #settings-catalogs{grid-column:1/-1}
 #catalog-refresh-status:empty{display:none}
 @media(max-width:560px){.settings-actions{grid-template-columns:1fr}}
+
+.resume-page-actions{display:flex;align-items:center;gap:.55em}
+.resume-entry{display:grid;min-width:0;gap:.28em}
+#resume-shelf .resume-remove{display:inline-flex;align-items:center;justify-content:center;gap:.3em;justify-self:start;font-family:Almarai,Cairo,Arial,sans-serif;font-size:.77em;min-height:2.12em;background:#1d2935;border-color:#44515c;color:#e3d7d4}
+.resume-remove svg{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#resume-shelf .resume-remove:focus{background:#4f3038;color:#ffe0df;box-shadow:none;border-color:#ea9e9b}
+#resume-feedback:not([hidden]){grid-row:2;align-self:start;color:#bae0d9}
