@@ -452,15 +452,17 @@ body.tv-package #cinema-bg::before{inset:0;animation-name:tv-aurora-drift}
 @media(max-width:900px){.top #internet-clock{font-size:clamp(16px,2.55vw,26px)}}
 @media(max-width:680px){.top #internet-clock{position:static;transform:none;font-size:clamp(11px,2.55vw,17px);margin-inline:auto}}
 
-/* One silent, composited premiere on app launch, never on section changes. */
-.flix-intro{position:fixed;inset:0;z-index:20;pointer-events:auto;display:grid;place-content:center;justify-items:center;overflow:hidden;background:#09070a;isolation:isolate;animation:flix-intro-exit 3s ease both}
-.flix-intro-title{position:relative;z-index:1;font:900 clamp(33px,9vw,158px)/1 Arial,sans-serif;letter-spacing:-.05em;color:#fff0ec;white-space:nowrap;animation:flix-title-reveal 1.72s cubic-bezier(.2,.7,.2,1) both}
+/* Small, prepainted layers: translate and fade; no animated scaling or blur. */
+.flix-intro{position:fixed;inset:0;z-index:20;pointer-events:auto;display:grid;place-content:center;justify-items:center;overflow:hidden;background:#09070a;isolation:isolate;will-change:opacity;animation:flix-intro-exit 3s linear both}
+.flix-intro-title{position:relative;z-index:1;font:900 clamp(33px,9vw,158px)/1 Arial,sans-serif;letter-spacing:-.05em;color:#fff0ec;white-space:nowrap;will-change:opacity,transform;animation:flix-title-reveal 1.25s cubic-bezier(.2,.72,.27,1) both}
 .flix-intro-title span{color:#f3334d}
-.flix-beam{position:absolute;z-index:-1;left:49%;top:-25%;width:clamp(24px,13vw,210px);height:150%;background:linear-gradient(90deg,transparent 2%,#831126 24%,#ee283e 43%,#ff8f8f 48%,#f53248 51%,#5f0d21 65%,transparent 94%);animation:flix-beam-sweep 1.58s cubic-bezier(.52,0,.22,1) both}
-.flix-intro-line{width:58%;height:2px;margin-top:1.4em;background:linear-gradient(90deg,transparent,#f53d52,transparent);animation:flix-title-reveal 1.57s ease both}
-@keyframes flix-title-reveal{0%,19%{opacity:0;transform:translate3d(0,12px,0) scale(.97)}61%,100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
-@keyframes flix-beam-sweep{0%{opacity:0;transform:translate3d(-37vw,0,0) skewX(-15deg) scaleX(.45)}24%{opacity:.77}72%,100%{opacity:0;transform:translate3d(28vw,0,0) skewX(-15deg) scaleX(2.6)}}
-@keyframes flix-intro-exit{0%,84%{opacity:1}100%{opacity:0}}
+.flix-beam-track{position:absolute;z-index:0;left:17%;right:17%;top:41%;height:18%;overflow:hidden;pointer-events:none}
+.flix-beam{position:absolute;top:0;left:4%;width:clamp(36px,8vw,140px);height:100%;background:linear-gradient(105deg,transparent 10%,#9b1636 37%,#f16a76 50%,#771528 64%,transparent 90%);will-change:opacity,transform;animation:flix-beam-sweep 1.3s cubic-bezier(.29,.05,.36,1) both}
+.flix-intro-line{width:58%;height:2px;margin-top:1.4em;background:linear-gradient(90deg,transparent,#f53d52,transparent);will-change:opacity;animation:flix-line-reveal 1.5s ease both}
+@keyframes flix-title-reveal{0%,19%{opacity:0;transform:translate3d(0,5px,0)}79%,100%{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes flix-line-reveal{0%,47%{opacity:0}100%{opacity:.83}}
+@keyframes flix-beam-sweep{0%{opacity:0;transform:translate3d(0,0,0)}29%{opacity:.52}70%{opacity:.32}100%{opacity:0;transform:translate3d(55vw,0,0)}}
+@keyframes flix-intro-exit{0%,88%{opacity:1}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.flix-intro{display:none}}
 .top nav #updates{position:relative;overflow:visible}
 #update-badge{position:absolute;top:-.45em;right:-.32em;min-width:1.37em;height:1.37em;display:grid;place-items:center;border-radius:999px;border:1px solid #ff9da3;background:#cc1a34;color:#fff;font:800 .64em/1 Arial,sans-serif;pointer-events:none;box-shadow:0 1px 4px #0d0709b3}

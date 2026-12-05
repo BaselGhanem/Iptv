@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.18";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.19";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -901,7 +901,18 @@ function moveListEntry(dir){
  }
  pos=Math.min(pos,entries.length-1);
  if(pos<0||pos===i)return;
- const target=entries[pos];
+ let target=entries[pos];
+ const grouping=parent===channels&&section!=="episodes"?e=>arabicItem(renderedItems.get(e.dataset.id)):
+  parent===by("live-group-options")||(parent===categoryList&&section!=="episodes")?e=>e.dataset.group===""?2:Number(arabicGroup(e.dataset.group)):null;
+ if(grouping){
+  const rank=grouping(item);
+  if(grouping(target)!==rank){
+   const inc=pos>i?1:-1;
+   while(pos!==i&&grouping(entries[pos])!==rank)pos-=inc;
+   if(pos===i)return;
+   target=entries[pos];
+  }
+ }
  parent.insertBefore(item,pos>i?target.nextElementSibling:target);
  focus(button);
 }
@@ -968,12 +979,45 @@ document.addEventListener("click",e=>{
  if(orderDrag){e.preventDefault();e.stopImmediatePropagation();finishListMove(false)}
 },true);
 
+const arabicRankCache=new WeakMap();
+const arabicLabel=/(?:^|[^a-z0-9])(?:ar|ara|arb|arabic|ar[-_][a-z]{2}|arab)(?=$|[^a-z0-9])|(?:عربي[هة]?|عربى|العرب|بالعربي[هة])/i;
+const menaLabel=/(?:^|[^a-z])(?:jordan(?:ian)?|leban(?:on|ese)|saudi|egypt(?:ian)?|iraq(?:i)?|syria(?:n)?|kuwait(?:i)?|oman(?:i)?|bahrain(?:i)?|qatar(?:i)?|palestin(?:e|ian)|algeri(?:a|an)|morocc(?:o|an)|tunisi(?:a|an)|liby(?:a|an)|yemen(?:i)?|mena)(?=$|[^a-z])|(?:اردن|الاردن|الاردني|لبنان|سعودي|مصري|مصر|عراقي|العراق|سوري|سوريا|فلسطين|كويت|عماني|سلطنه عمان|امارات|الامارات|قطر|بحرين|ليبي|جزائر|مغربي|تونس|خليج|يمن|رمضان)/i;
+const explicitOther=/(?:^|[^a-z0-9])(?:en|fr|de|it|es|tr|fa|ur|hi|english|french|german|italian|spanish|turkish|persian|hindi|urdu|korean|japanese|chinese|indian|russian|foreign)(?=$|[^a-z0-9])|(?:اجنبي|انجليزي|فرنسي|الماني|ايطالي|اسباني|تركي|فارسي|هندي|باكستاني|كوري|ياباني|صيني|روسي|اسي[و]?ي|مترجم)/i;
+const localityCode=/^(?:jo|ps|sa|qa|ae|kw|om|bh|eg|lb|sy|iq|ma|dz|tn|ly|sd|ye)$/i;
+const sourceArabicChannels=/^(?:aljazeera(?:mubasher|documentary|arabic)?|alarabiy(?:a|ah)|alhadath|alikhbariy(?:a|ah)|jordan(?:ian)?tv|almamlaka(?:tv)?|royatv|mayadeen|almanar|annahar(?:tv)?|alhayat(?:tv)?|mbc[145]|mbcmasr[12]?|rotana(?:cinema|classic|drama)|beinsports(?:arabic)?[0-9]+)$/i;
+function arabicGroup(group){
+ const text=normalize(group||"");return !!text&&(arabicLabel.test(text)||(!explicitOther.test(text)&&menaLabel.test(text)));
+}
+function arabicItem(item){
+ if(!item)return false;
+ if(arabicRankCache.has(item))return arabicRankCache.get(item);
+ const group=normalize(item.group||""),name=normalize(item.name||""),language=normalize(item.language||""),region=normalize(item.region||"");
+ const explicitlyDubbed=/(?:مدبلج[هة]?.{0,14}عربي|عربي[هة]?.{0,14}مدبلج|arabic.{0,14}dubbed|dubbed.{0,14}arabic)/i.test(group+" "+name);
+ let isArabic=arabicLabel.test(language)||explicitlyDubbed||(!explicitOther.test(language)&&(arabicLabel.test(group)||arabicLabel.test(name)));
+ if(!isArabic&&!explicitOther.test(language)&&!explicitOther.test(group)){
+  const tag=publicLogoCandidates(item.name).some(v=>sourceArabicChannels.test(v));
+  const arabicLetters=name.match(/[\u0621-\u064a]/g)?.length||0,latinLetters=name.match(/[a-z]/g)?.length||0;
+  isArabic=arabicGroup(group)||(!explicitOther.test(name)&&(menaLabel.test(region)||localityCode.test(region)||
+   (item.kind==="live"&&tag)||(arabicLetters>=3&&arabicLetters>latinLetters*1.25)));
+ }
+ arabicRankCache.set(item,!!isArabic);return !!isArabic;
+}
+function arabicFirst(items,test){
+ const first=[],rest=[];
+ for(const item of items)(test(item)?first:rest).push(item);
+ return first.length&&rest.length?first.concat(rest):items;
+}
+function priorityGroups(options,scope){
+ const all=options.filter(x=>!x[0]),groups=options.filter(x=>x[0]);
+ return all.concat(arabicFirst(applyListOrder(groups,scope,x=>x[0]),x=>arabicGroup(x[0])));
+}
 function visibleList(){
  const q=by("search").value,group=by("groups").value,marked=favoritesOnly;
  if(viewCache?.catalogue===catalogue&&viewCache.q===q&&viewCache.group===group&&viewCache.marked===marked)return viewCache.items;
  const keyword=normalize(q),source=group?catalogueGroups().get(group)||[]:inGrid()?newestCatalog().items:catalogue;
  const matching=!marked&&!keyword?source:source.filter(i=>(!marked||fav.has(itemKey(i)))&&(!keyword||(i.searchName||(i.searchName=normalize(i.name+" "+channelName(i)))).includes(keyword)));
- const items=applyListOrder(matching,browseOrderScope(),itemKey);
+ const ordered=applyListOrder(matching,browseOrderScope(),itemKey);
+ const items=section==="episodes"?ordered:arabicFirst(ordered,arabicItem);
  viewCache={catalogue,q,group,marked,items};return items;
 }
 function groups(){
@@ -987,7 +1031,7 @@ function groups(){
 }
 function paintLiveGroups(names){
  const side=by("live-group-options");side.textContent="";
- for(const [value,count] of applyListOrder([["",catalogue.length],...names.map(name=>[name,groupStats.get(name)])],"filters:live",x=>x[0])){
+ for(const [value,count] of priorityGroups([["",catalogue.length],...names.map(name=>[name,groupStats.get(name)])],"filters:live")){
   const b=document.createElement("button"),caption=document.createElement("span"),n=document.createElement("small");
   b.type="button";b.className="live-filter";b.dataset.group=value;
   caption.textContent=groupName(value);n.textContent=number.format(count||0);b.append(caption,n);
@@ -998,7 +1042,7 @@ function paintCategory(){
  const selected=by("groups").value,q=normalize(categoryQuery.value);
  categoryList.textContent="";categoryList.scrollTop=0;
  const options=[["",catalogue.length],...[...by("groups").options].slice(1).map(o=>[o.value,groupStats.get(o.value)])];
- for(const [name,count] of applyListOrder(options,"filters:"+contextKey(),x=>x[0])){
+ for(const [name,count] of section==="episodes"?applyListOrder(options,"filters:"+contextKey(),x=>x[0]):priorityGroups(options,"filters:"+contextKey())){
   const label=groupName(name);if(q&&!normalize(label).includes(q)&&!normalize(name).includes(q))continue;
   const button=document.createElement("button"),text=document.createElement("span"),n=document.createElement("small");
   button.className="category-row";button.type="button";button.dataset.group=name;button.setAttribute("aria-pressed",String(selected===name));
@@ -1636,19 +1680,46 @@ document.addEventListener("keydown",e=>{
  if(active?.tagName==="INPUT"&&active.type!=="checkbox"&&(dir==="left"||dir==="right"))return;
  e.preventDefault();move(dir);
 });
-async function checkFreshVersion(){
- const c=new AbortController(),timer=setTimeout(()=>c.abort(),4800);
+const publicRepo="BaselGhanem/Iptv";
+const rawReleaseOrigin="https://raw.githubusercontent.com/"+publicRepo+"/";
+const releaseVersion=/^\d{1,3}\.\d{1,3}\.\d{1,3}$/,releaseCommit=/^[a-f0-9]{40}$/,releaseHash=/^[a-f0-9]{64}$/;
+const releaseScore=v=>v.split(".").reduce((sum,x)=>sum*1000+Number(x),0);
+async function fetchReleaseText(url,max,ms){
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),ms);
  try{
-  const url="https://raw.githubusercontent.com/BaselGhanem/Iptv/main/releases/latest.json?check="+Date.now();
-  const response=await fetch(url,{signal:c.signal,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
-  if(!response.ok)throw Error("نسخة");
-  const raw=await response.text();if(raw.length>3000)throw Error("نسخة");
-  const m=JSON.parse(raw);
-  if(m.schema!==1||!/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(m.version)||!/^[a-f0-9]{64}$/.test(m.sha256))throw Error("نسخة");
-  const score=v=>v.split(".").reduce((sum,x)=>sum*1000+Number(x),0);
-  return score(m.version)>score(version)?{version:m.version,sha256:m.sha256}:null;
- }catch{return MawjaUpdates.check()}
- finally{clearTimeout(timer)}
+  const res=await fetch(url,{signal:c.signal,cache:"no-store",credentials:"omit",referrerPolicy:"no-referrer",redirect:"error"});
+  if(!res.ok||Number(res.headers.get("content-length"))>max*4)throw Error("Release unavailable");
+  const text=await res.text();if(text.length>max)throw Error("Release too large");
+  return text;
+ }finally{clearTimeout(timer)}
+}
+function parseOffer(raw,commit=""){
+ const m=JSON.parse(raw);
+ if(m.schema!==1||typeof m.version!=="string"||!releaseVersion.test(m.version)||!releaseHash.test(m.sha256))throw Error("Invalid update");
+ return releaseScore(m.version)>releaseScore(version)?{version:m.version,sha256:m.sha256,commit}:null;
+}
+async function checkFreshVersion(){
+ const check="?check="+Math.random().toString(36).slice(2);
+ try{
+  const ref=JSON.parse(await fetchReleaseText("https://api.github.com/repos/"+publicRepo+"/git/ref/heads/main"+check,5000,3000));
+  const commit=ref.ref==="refs/heads/main"&&ref.object?.type==="commit"?ref.object.sha:"";
+  if(!releaseCommit.test(commit))throw Error("Invalid release reference");
+  return parseOffer(await fetchReleaseText(rawReleaseOrigin+commit+"/releases/latest.json",3000,4000),commit);
+ }catch{
+  try{return parseOffer(await fetchReleaseText(rawReleaseOrigin+"main/releases/latest.json"+check,3000,4500))}
+  catch{return MawjaUpdates.check()}
+ }
+}
+async function applyRelease(offer){
+ if(!offer.commit)return MawjaUpdates.apply(offer);
+ if(!releaseCommit.test(offer.commit)||!releaseVersion.test(offer.version)||!releaseHash.test(offer.sha256)||releaseScore(offer.version)<=releaseScore(version)||!window.crypto?.subtle)throw Error("Invalid update");
+ const text=await fetchReleaseText(rawReleaseOrigin+offer.commit+"/releases/ui-"+offer.version+".json",500000,12000);
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
+ const hex=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
+ const payload=JSON.parse(text);
+ if(hex!==offer.sha256||payload.schema!==1||payload.version!==offer.version||typeof payload.markup!=="string"||typeof payload.styles!=="string"||typeof payload.code!=="string")throw Error("Update integrity mismatch");
+ localStorage.setItem("mawja:verified-ui:v1",JSON.stringify({version:offer.version,sha256:offer.sha256,text}));
+ location.reload();
 }
 const updatePanel=by("update-dialog"),settingsPanel=by("settings-dialog");
 let currentOffer=null,updateProbe=null;
@@ -1664,9 +1735,8 @@ function probeUpdate(){
  return updateProbe;
 }
 function refreshUpdateBadge(){
- if(window.MawjaUpdates&&!document.hidden)void probeUpdate().catch(()=>{});
+ if(window.MawjaUpdates&&!document.hidden&&by("flix-intro").hidden)void probeUpdate().catch(()=>{});
 }
-setTimeout(refreshUpdateBadge,2100);
 setInterval(refreshUpdateBadge,600000);
 window.addEventListener("online",refreshUpdateBadge);
 by("version").textContent=version;
@@ -1694,7 +1764,7 @@ by("update-apply").onclick=async()=>{
  if(!currentOffer)return;
  const control=by("update-apply"),msg=by("update-status");
  control.disabled=true;msg.textContent="جارٍ تنزيل التحديث والتحقق منه…";
- try{await MawjaUpdates.apply(currentOffer)}
+ try{await applyRelease(currentOffer)}
  catch{msg.textContent="ما قدرنا نثبّت التحديث داخل التطبيق. نسختك الحالية كما هي.";by("update-download").hidden=false;control.disabled=false}
 };
 by("update-close").onclick=()=>updatePanel.close();
@@ -1725,7 +1795,7 @@ let reelLoading=false,reelTried=false;
 const reelURL="https://raw.githubusercontent.com/BaselGhanem/Iptv/main/releases/mawja-aurora-v1.mp4";
 const reelHash="0b9b78c49cafe7379e647a9ad3b23753f895fcd7f2385815b8e64784d7ae48eb";
 function homeMotion(){
- const visible=!by("home-screen").hidden&&!document.hidden&&!document.querySelector("dialog[open]");
+ const visible=by("flix-intro").hidden&&!by("home-screen").hidden&&!document.hidden&&!document.querySelector("dialog[open]");
  bg.hidden=!visible;
  if(!visible||reduce.matches||packaged){if(!loop.paused)loop.pause();loop.hidden=true;return}
  if(loop.getAttribute("src")){loop.play().catch(()=>{});return}
@@ -1772,7 +1842,7 @@ function paintInternetClock(){
  if(clockPeriod.textContent!==period)clockPeriod.textContent=period;
 }
 async function syncInternetClock(){
- if(clockSyncing)return;
+ if(clockSyncing||!by("flix-intro").hidden)return;
  clockSyncing=true;clearTimeout(clockTimer);
  let success=false;
  try{
@@ -1799,7 +1869,6 @@ async function syncInternetClock(){
 setInterval(paintInternetClock,250);
 window.addEventListener("online",syncInternetClock);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)void syncInternetClock()});
-void syncInternetClock();
 
 const intro=by("flix-intro"),introSound=by("flix-intro-sound");
 const introSoundHint=by("flix-sound-hint");
@@ -1835,6 +1904,10 @@ function dismissIntro(){
  if(intro.hidden)return;
  intro.hidden=true;clearTimeout(introTimer);stopIntroSound();
  document.removeEventListener("keydown",handleIntroKey,true);
+ requestAnimationFrame(()=>{
+  homeMotion();
+  setTimeout(()=>{void syncInternetClock();refreshUpdateBadge()},90);
+ });
 }
 function handleIntroKey(e){
  if(intro.hidden||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -1853,7 +1926,8 @@ function handleIntroKey(e){
 if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)dismissIntro();
 else{
  intro.addEventListener("animationend",e=>{if(e.target===intro)dismissIntro()});
- introTimer=setTimeout(dismissIntro,3250);playIntroSound();
+ introTimer=setTimeout(dismissIntro,3250);
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{if(!intro.hidden)playIntroSound()}));
  document.addEventListener("keydown",handleIntroKey,true);
 }
 

@@ -52,13 +52,18 @@ async function live(config,signal){
   seen.add(id);
   const group=groupNames.get(String(item.category_id))||"بدون تصنيف";
   const logos=[...new Set([item.stream_icon,item.streamIcon,item.logo,item.logo_url,item.logoUrl,item.channel_logo,item.tv_logo,item.icon,item.thumbnail,item.thumbnail_url,item.image,item.epg_logo].map(v=>artwork(v,base,config.allowHttp)).filter(Boolean))].slice(0,5);
-  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,poster:logos[0]||"",logos});
+  items.push({id,kind:"live",name:String(item.name||"قناة "+(items.length+1)).slice(0,130),group,language:mediaLanguage(item),region:mediaRegion(item),poster:logos[0]||"",logos});
   if(items.length>=15000)break;
  }
  return items;
 }
 const idOf=v=>/^\d{1,20}$/.test(String(v))?String(v):null;
 const tidy=(v,max)=>(typeof v==="string"||typeof v==="number")&&!/^(?:n\/?a|null|undefined)$/i.test(String(v).trim())?String(v).trim().slice(0,max):"";
+function mediaLanguage(x){
+ const fields=[x.audio_language,x.audio_languages,x.language,x.languages,x.original_language,x.lang];
+ return fields.flatMap(v=>Array.isArray(v)?v:[v]).map(v=>tidy(v,38)).filter(Boolean).join(" ").slice(0,160);
+}
+function mediaRegion(x){return tidy(x.country||x.country_code||x.region||x.production_country,70)}
 function artwork(v,base,allowHttp){
  if(typeof v!=="string"||!v.trim())return "";
  v=v.trim();
@@ -103,7 +108,7 @@ async function library(config,section,signal){
  for(const x of items){
   const id=idOf(movies?x?.stream_id:x?.series_id);
   if(!id||seen.has(id))continue;seen.add(id);
-  out.push({id,kind:movies?"movie":"series",addedAt:addedAt(x),ext:movies?extension(x.container_extension):"",name:String(x.name||x.title||"عنوان "+id).slice(0,130),group:names.get(String(x.category_id))||"بدون تصنيف",...presentation(x,base,config.allowHttp)});
+  out.push({id,kind:movies?"movie":"series",addedAt:addedAt(x),ext:movies?extension(x.container_extension):"",name:String(x.name||x.title||"عنوان "+id).slice(0,130),group:names.get(String(x.category_id))||"بدون تصنيف",language:mediaLanguage(x),region:mediaRegion(x),...presentation(x,base,config.allowHttp)});
   if(out.length>=100000)break;
  }
  return out;
