@@ -86,3 +86,6 @@ button.bright{color:#102824;background-color:#99f1d7}
 .boot-notice{position:fixed;bottom:5%;left:10%;right:10%;color:#fff;background:#332929;padding:.7em;text-align:center}
 @media(max-width:840px){#source-dialog[open]{width:90vw}.sign-main{padding:1em}.sign-shell{grid-template-columns:minmax(0,1.63fr) minmax(0,.9fr)}.signal-frame{padding:7%}}
 @media(max-height:550px){.sign-main #account-form{margin:.35em 0;gap:.4em}.sign-main input{padding:.32em}.sign-main #privacy{margin:.3em 0}}
+#source-dialog[open]{top:50%;left:50%;right:auto;bottom:auto;margin:0;transform:translate(-50%,-50%)}
+.signal-frame{padding:0}
+.sign-main #signin{min-width:8em}
