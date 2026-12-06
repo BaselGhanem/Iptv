@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.25";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.26";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -103,7 +103,6 @@ function setPasswordVisible(visible){
 let playTheaterOrigin=null;
 let episodeReturn=null,sessionReady=false,sessionRequest=null,sessionAbort=null,searchTimer=0;
 function clearSession(){
- resetNews();
  if(manualRefresh){manualRefresh.abort();manualRefresh=null}
  if(sessionAbort)sessionAbort.abort();
  sessionAbort=null;sessionRequest=null;sessionReady=false;
@@ -342,7 +341,7 @@ const inVOD=()=>section==="movies"||section==="series"||section==="episodes";
 const inGrid=()=>section==="movies"||section==="series";
 function trimCache(cache,max){while(cache.size>max)cache.delete(cache.keys().next().value)}
 function cancelDetails(){clearTimeout(detailTimer);detailTimer=0;if(detailRequest)detailRequest.abort();detailRequest=null}
-function resetPresentation(){clearTimeout(previewTimer);cancelDetails();highlighted=null;returnToSeries=null;covers.clear();logoResults.clear();descriptions.clear();episodeCache.clear();posterJobs=[]}
+function resetPresentation(){arabicOnlySections.clear();clearTimeout(previewTimer);cancelDetails();highlighted=null;returnToSeries=null;covers.clear();logoResults.clear();descriptions.clear();episodeCache.clear();posterJobs=[]}
 function requestCover(url,timeout=9000){
  if(!covers.has(url)){
   covers.set(url,(async()=>{
@@ -629,7 +628,7 @@ function zapChannel(delta){
 }
 function paintVideoFocus(){
  by("zap-hint").hidden=current?.kind!=="live"||!document.body.classList.contains("theater");
- by("video-surface").hidden=mobileMode||!current||video.hidden||document.body.classList.contains("theater");
+ by("video-surface").hidden=!current||video.hidden||document.body.classList.contains("theater");
  by("mobile-exit-theater").hidden=!mobileMode||!document.body.classList.contains("theater");
 }
 function paintDesktopPiP(){
@@ -919,6 +918,8 @@ function channelName(item){
 }
 const groupIndex=new WeakMap();
 let viewCache=null;
+const arabicOnlySections=new Set();
+const arabicOnly=()=>inGrid()&&arabicOnlySections.has(section);
 function catalogueGroups(){
  if(!groupIndex.has(catalogue)){
   const map=new Map();
@@ -1072,10 +1073,35 @@ const arabicRankCache=new WeakMap();
 const arabicLabel=/(?:^|[^a-z0-9])(?:ar|ara|arb|arabic|ar[-_][a-z]{2}|arab)(?=$|[^a-z0-9])|(?:عربي[هة]?|عربى|العرب|بالعربي[هة])/i;
 const menaLabel=/(?:^|[^a-z])(?:jordan(?:ian)?|leban(?:on|ese)|saudi|egypt(?:ian)?|iraq(?:i)?|syria(?:n)?|kuwait(?:i)?|oman(?:i)?|bahrain(?:i)?|qatar(?:i)?|palestin(?:e|ian)|algeri(?:a|an)|morocc(?:o|an)|tunisi(?:a|an)|liby(?:a|an)|yemen(?:i)?|mena)(?=$|[^a-z])|(?:اردن|الاردن|الاردني|لبنان|سعودي|مصري|مصر|عراقي|العراق|سوري|سوريا|فلسطين|كويت|عماني|سلطنه عمان|امارات|الامارات|قطر|بحرين|ليبي|جزائر|مغربي|تونس|خليج|يمن|رمضان)/i;
 const explicitOther=/(?:^|[^a-z0-9])(?:en|fr|de|it|es|tr|fa|ur|hi|english|french|german|italian|spanish|turkish|persian|hindi|urdu|korean|japanese|chinese|indian|russian|foreign)(?=$|[^a-z0-9])|(?:اجنبي|انجليزي|فرنسي|الماني|ايطالي|اسباني|تركي|فارسي|هندي|باكستاني|كوري|ياباني|صيني|روسي|اسي[و]?ي|مترجم)/i;
+const ramadanLabel=/(?:^|[^a-z])rama(?:d|dh|z)an(?=$|[^a-z])|رمضان/i;
+const mixedShelf=/(?:^|[^a-z])(?:mixed|international|worldwide|multi[- ]?(?:audio|language))(?=$|[^a-z])|عالمي|منوعات|متنوع|متعدد اللغات/i;
+const arabicDubbing=/(?:مدبلج[هة]?[^|,]{0,14}عربي|عربي[هة]?[^|,]{0,14}مدبلج|arabic[^|,]{0,14}dubbed|dubbed[^|,]{0,14}arabic)/i;
+// Arabic subtitles do not establish that the original dialogue or audio is Arabic.
+const arabicSubtitles=/(?:arabic\s+(?:subtitles?|subs?|subbed)|(?:subtitles?|subs?|subbed)(?:\s+in)?\s*[:=-]?\s+arabic|مترجم[هة]?(?:\s+(?:الى|للغه))?\s+بال?عربي[هة]?|مترجم[هة]?\s+(?:الى\s+)?(?:العربي[هة]?|عربي[هة]?))/gi;
+const arabicFilterCache=new WeakMap();
+function arabicVOD(item){
+ if(arabicFilterCache.has(item))return arabicFilterCache.get(item);
+ const languageLabel=normalize(item.language||""),titleLabel=normalize(item.name||"");
+ const language=languageLabel.replace(arabicSubtitles," "),name=titleLabel.replace(arabicSubtitles," ");
+ const hasArabicSubtitleTag=language!==languageLabel||name!==titleLabel;
+ const group=normalize(item.group||"").replace(arabicSubtitles," ");
+ const region=normalize(item.region||"");
+ let knownArabic=arabicLabel.test(language)||arabicDubbing.test(name);
+ if(!knownArabic&&!hasArabicSubtitleTag&&!explicitOther.test(language)&&!explicitOther.test(name)){
+  const nativeTitle=arabicLabel.test(name)||ramadanLabel.test(name);
+  const localOrigin=localityCode.test(region)||menaLabel.test(region);
+  const clearlyArabicGroup=!explicitOther.test(group)&&!mixedShelf.test(group)&&arabicGroup(group);
+  const arabicLetters=name.match(/[\u0621-\u064a]/g)?.length||0,latinLetters=name.match(/[a-z]/g)?.length||0;
+  const mostlyArabicTitle=arabicLetters>=3&&arabicLetters>latinLetters*1.25;
+  knownArabic=nativeTitle||localOrigin||clearlyArabicGroup||(!explicitOther.test(group)&&!mixedShelf.test(group)&&mostlyArabicTitle);
+ }
+ arabicFilterCache.set(item,knownArabic);
+ return knownArabic;
+}
 const localityCode=/^(?:jo|ps|sa|qa|ae|kw|om|bh|eg|lb|sy|iq|ma|dz|tn|ly|sd|ye)$/i;
 const sourceArabicChannels=/^(?:aljazeera(?:mubasher|documentary|arabic)?|alarabiy(?:a|ah)|alhadath|alikhbariy(?:a|ah)|jordan(?:ian)?tv|almamlaka(?:tv)?|royatv|mayadeen|almanar|annahar(?:tv)?|alhayat(?:tv)?|mbc[145]|mbcmasr[12]?|rotana(?:cinema|classic|drama)|beinsports(?:arabic)?[0-9]+)$/i;
 function arabicGroup(group){
- const text=normalize(group||"");return !!text&&(arabicLabel.test(text)||(!explicitOther.test(text)&&menaLabel.test(text)));
+ const text=normalize(group||"");return !!text&&(arabicLabel.test(text)||(!explicitOther.test(text)&&(menaLabel.test(text)||ramadanLabel.test(text))));
 }
 function arabicItem(item){
  if(!item)return false;
@@ -1101,13 +1127,13 @@ function priorityGroups(options,scope){
  return all.concat(arabicFirst(applyListOrder(groups,scope,x=>x[0]),x=>arabicGroup(x[0])));
 }
 function visibleList(){
- const q=by("search").value,group=by("groups").value,marked=favoritesOnly;
- if(viewCache?.catalogue===catalogue&&viewCache.q===q&&viewCache.group===group&&viewCache.marked===marked)return viewCache.items;
+ const q=by("search").value,group=by("groups").value,marked=favoritesOnly,arabic=arabicOnly();
+ if(viewCache?.catalogue===catalogue&&viewCache.q===q&&viewCache.group===group&&viewCache.marked===marked&&viewCache.arabic===arabic)return viewCache.items;
  const keyword=normalize(q),source=group?catalogueGroups().get(group)||[]:inGrid()?newestCatalog().items:catalogue;
- const matching=!marked&&!keyword?source:source.filter(i=>(!marked||fav.has(itemKey(i)))&&(!keyword||(i.searchName||(i.searchName=normalize(i.name+" "+channelName(i)))).includes(keyword)));
+ const matching=!marked&&!keyword&&!arabic?source:source.filter(i=>(!arabic||arabicVOD(i))&&(!marked||fav.has(itemKey(i)))&&(!keyword||(i.searchName||(i.searchName=normalize(i.name+" "+channelName(i)))).includes(keyword)));
  const ordered=applyListOrder(matching,browseOrderScope(),itemKey);
  const items=section==="episodes"?ordered:arabicFirst(ordered,arabicItem);
- viewCache={catalogue,q,group,marked,items};return items;
+ viewCache={catalogue,q,group,marked,arabic,items};return items;
 }
 function groups(){
  const el=by("groups"),val=el.value;el.textContent="";
@@ -1157,6 +1183,11 @@ function openCategory(prior=null,origin=null){
  focus(categoryList.querySelector('[aria-pressed="true"]')||categoryList.querySelector("button")||by("category-close"));
 }
 by("category-toggle").onclick=()=>openCategory();
+by("arabic-only").onclick=()=>{
+ if(!inGrid())return;
+ if(arabicOnly())arabicOnlySections.delete(section);else arabicOnlySections.add(section);
+ page=0;list();focus(by("arabic-only"));
+};
 categoryQuery.oninput=paintCategory;
 by("category-close").onclick=()=>category.close();
 category.addEventListener("close",()=>{
@@ -1187,6 +1218,9 @@ function list(){
  channels.textContent="";channels.scrollTop=0;
  document.body.classList.toggle("live-shelf",section==="live");
  by("live-groups").hidden=section!=="live";by("category-toggle").hidden=section==="live";
+ by("category-toggle").parentElement.hidden=section==="live";
+ by("arabic-only").hidden=!inGrid();
+ by("arabic-only").setAttribute("aria-pressed",String(arabicOnly()));
  if(section==="live"){
   const selected=by("groups").value;
   for(const b of by("live-group-options").children)b.setAttribute("aria-pressed",String(b.dataset.group===selected));
@@ -1196,7 +1230,6 @@ function list(){
  const heading=section==="episodes"?(arabicTitle(seriesItem?.name)||titles.episodes):titles[section];
  by("rail-title").textContent=favoritesOnly?"المفضلة · "+heading:heading;
  by("back-series").hidden=section!=="episodes";
- by("news-open").hidden=!config||section==="episodes"||!knownList(catalogues,section);
  for(const [name,id] of [["live","browse"],["movies","movies"],["series","series"]])by(id).setAttribute("aria-pressed",String(section===name||(section==="episodes"&&name==="series")));
  const search=by("search"),label=section==="live"?"ابحث عن قناة":section==="episodes"?"ابحث عن حلقة":"ابحث عن عنوان";
  search.placeholder=label;search.setAttribute("aria-label",label);paintTvField(search);by("group-label").textContent=section==="episodes"?"الموسم":"التصنيفات";
@@ -1301,7 +1334,6 @@ function showHUD(){
 function theater(enabled,requestNative=true){
  const entering=enabled&&!document.body.classList.contains("theater");
  document.body.classList.toggle("theater",enabled);document.body.classList.remove("hud-quiet");
- by("wide").hidden=enabled;
  clearTimeout(hudTimer);paintVideoFocus();paintDesktopPiP();
  if((desktopMode||mobileMode)&&requestNative&&entering&&document.documentElement.requestFullscreen&&!document.fullscreenElement){
   if(document.pictureInPictureElement===video)void document.exitPictureInPicture().catch(()=>{});
@@ -1361,161 +1393,12 @@ const readCatalog=(owner,key)=>catalogStorage(owner,"readonly",(store,prefix,res
  const request=store.get(prefix+key);request.onsuccess=()=>result(request.result);
 });
 const writeCatalog=(owner,key,items)=>catalogStorage(owner,"readwrite",(store,prefix)=>store.put(items,prefix+key));
-const replaceCatalogs=(owner,fresh,newHistory)=>catalogStorage(owner,"readwrite",(store,prefix)=>{
- if(newHistory)store.put(newHistory,prefix+"whats-new");
+const replaceCatalogs=(owner,fresh)=>catalogStorage(owner,"readwrite",(store,prefix)=>{
  if(Object.keys(fresh).length){
   store.delete(IDBKeyRange.bound(prefix+"episode:",prefix+"episode:\uffff"));
  }else store.delete(IDBKeyRange.bound(prefix,prefix+"\uffff"));
  for(const [key,items] of Object.entries(fresh))store.put(items,prefix+key);
 });
-const newsKeys=["live","series","movies"],newsDialog=by("whats-new"),newsCards=by("news-cards");
-const knownList=(dict,key)=>Object.prototype.hasOwnProperty.call(dict,key)&&Array.isArray(dict[key]);
-const newsIcons={
- live:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="3"/><path d="M8 21h8m-6-13 5 2.5-5 2.5z"/></svg>',
- series:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="15" height="13" rx="2.5"/><path d="M7 4h12a2 2 0 0 1 2 2v12M8 13h5m-5 4h3"/></svg>',
- movies:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M7 5v14M17 5v14M3 10h4m-4 4h4m10-4h4m-4 4h4"/></svg>'
-};
-let newsSeen=new Set(),newsState=null,newsRead=null,newsSummary=null,newsReturn=null,newsBackToSummary=false;
-function resetNews(){
- newsSeen=new Set();newsState=null;newsRead=null;newsSummary=null;newsBackToSummary=false;
- if(newsDialog.open)newsDialog.close();
-}
-async function readNews(owner){
- if(newsState)return newsState;
- if(!newsRead)newsRead=readCatalog(owner,"whats-new").then(saved=>{
-  if(config!==owner)return {};
-  return newsState||(newsState=saved&&typeof saved==="object"&&!Array.isArray(saved)?saved:{});
- });
- return newsRead;
-}
-// A short insertion list avoids sorting large catalogues just to show five cards.
-function newsLatest(items,tracked=[],added=[]){
- const picked=[],used=new Set(),dates=[];
- const stamp=item=>Number(item.addedAt)>0?Number(item.addedAt):0;
- function take(item){if(item&&!used.has(item.id)&&picked.length<5){picked.push(item);used.add(item.id)}}
- function ranked(source){
-  const top=[];
-  for(const item of source){
-   const at=stamp(item);let i=top.findIndex(x=>stamp(x)<at);
-   if(i<0)i=top.length;
-   if(i<5){top.splice(i,0,item);if(top.length>5)top.pop()}
-  }
-  return top;
- }
- for(const item of ranked(added))take(item);
- if(picked.length<5&&Array.isArray(tracked)&&tracked.length){
-  const wanted=new Set(tracked),found=new Map();
-  for(const item of items)if(wanted.has(item.id))found.set(item.id,item);
-  for(const id of tracked)take(found.get(id));
- }
- if(picked.length<5){
-  for(const item of items)if(!used.has(item.id)){
-   const at=stamp(item);let i=dates.findIndex(x=>stamp(x)<at);
-   if(i<0)i=dates.length;
-   if(i<5){dates.splice(i,0,item);if(dates.length>5)dates.pop()}
-  }
-  for(const item of dates)take(item);
- }
- return picked;
-}
-function refreshNews(prior,fresh,tracked,supported){
- const summary={},history={};
- for(const key of newsKeys){
-  const items=fresh[key],known=Array.isArray(prior[key])&&(key!=="live"||supported);
-  const before=known?new Set(prior[key].map(item=>item.id)):null;
-  const added=known?items.filter(item=>!before.has(item.id)):[];
-  const latest=newsLatest(items,tracked[key],added);
-  summary[key]={count:known?added.length:null,latest,ids:new Set(added.map(item=>item.id)),supported:key!=="live"||supported};
-  history[key]=latest.map(item=>item.id);
- }
- return {summary,history};
-}
-function newsButton(tag,cls,label){
- const el=document.createElement(tag);el.className=cls;el.textContent=label;return el;
-}
-function newsGlyph(key){const icon=document.createElement("span");icon.className="news-glyph";icon.innerHTML=newsIcons[key];return icon}
-function presentNews(target,returned=false){
- const isSummary=!target;newsBackToSummary=!!target&&returned;
- newsDialog.dataset.view=isSummary?"summary":target;
- newsCards.textContent="";
- by("news-back").hidden=!newsBackToSummary;
- by("news-kicker").textContent=isSummary?"تحديث القوائم":"آخر الإضافات";
- by("news-title").textContent=isSummary?"شو الجديد؟":"الجديد · "+titles[target];
- by("news-note").textContent=isSummary?"ملخّص الإضافات من مزوّدك منذ آخر قائمة محفوظة.":"";
- if(isSummary){
-  for(const key of newsKeys){
-   const item=newsSummary[key],tile=newsButton("button","news-count","");tile.type="button";
-   tile.dataset.newsSection=key;
-   const qty=item.count===null?"—":(item.count>0?"+":"")+number.format(item.count);
-   const text=item.supported?(item.count===null?"أول قائمة للمقارنة":item.count===0?"بدون إضافات":"إضافات جديدة"):"غير متاح من المزوّد";
-   tile.append(newsGlyph(key),newsButton("strong","news-total",qty),newsButton("span","news-section",titles[key]),newsButton("small","news-copy",text));
-   tile.setAttribute("aria-label",titles[key]+"، "+qty+"، "+text);
-   tile.onclick=()=>presentNews(key,true);newsCards.append(tile);
-  }
- }else{
-  newsSeen.add(target);
-  const items=catalogues[target]||[],entry=newsSummary?.[target];
-  const recorded=newsState?.[target];
-  const latest=entry?.latest||newsLatest(items,recorded);
-  const mode=entry?.count>0?"الجديد من آخر تحديث أولًا."
-   :Array.isArray(recorded)&&recorded.length?"من آخر قائمة محفوظة على جهازك."
-   :latest.some(x=>x.addedAt>0)?"حسب التواريخ اللي أرسلها المزوّد."
-   :"المزوّد ما أرسل تواريخ؛ العرض حسب ترتيب قائمته.";
-  by("news-note").textContent=latest.length?"أحدث "+number.format(latest.length)+" · "+mode:"ما في عناصر متاحة لهذا القسم.";
-  for(const item of latest){
-   const button=newsButton("button","news-poster","");button.type="button";
-   const media=newsButton("span","news-art",""),image=document.createElement("img");
-   image.alt="";image.hidden=true;media.append(newsGlyph(target),image);
-   if(entry?.ids.has(item.id))media.append(newsButton("span","news-new","جديد"));
-   button.append(media,newsButton("strong","news-name",channelName(item)));
-   button.onclick=async()=>{
-    const owner=config,dest=target;newsReturn=null;newsDialog.close();
-    if(section!==dest||by("library-layout").hidden)await openLibrary(dest);
-    if(config===owner&&section===dest&&!by("library-layout").hidden)openItem(item);
-   };
-   newsCards.append(button);
-   if(target==="live"){if(item.poster||item.logos?.length)void setChannelLogo(image,item)}
-   else if(item.poster)void setCover(image,item.poster);
-  }
- }
- if(!newsDialog.open)newsDialog.showModal();
- newsDialog.scrollTop=0;
- const first=isSummary?Array.from(newsCards.children).find(b=>newsSummary[b.dataset.newsSection].count>0):null;
- focus(first||newsCards.querySelector("button")||by("news-close"));
-}
-async function openSectionNews(key,trigger,automatic=false){
- const owner=config,generation=cacheGeneration;
- if(!owner||!newsKeys.includes(key)||!knownList(catalogues,key))return;
- if(automatic&&(newsSeen.has(key)||!catalogues[key].length||document.querySelector("dialog[open]")))return;
- await readNews(owner);
- if(owner!==config||generation!==cacheGeneration||section!==key||by("library-layout").hidden||document.querySelector("dialog[open]"))return;
- if(automatic&&newsSeen.has(key))return;
- newsReturn=trigger;presentNews(key);
-}
-async function enterNewsLibrary(key){
- const wasLive=key==="live";
- if(wasLive&&knownList(catalogues,key)&&section===key){cancelRoute();browse()}
- else if(routeTarget!==key)await openLibrary(key);
- void openSectionNews(key,by("news-open"),true);
-}
-function backNews(){
- if(newsBackToSummary&&newsSummary){presentNews("");return}
- newsDialog.close();
-}
-by("news-open").onclick=()=>void openSectionNews(section,by("news-open"));
-by("news-close").onclick=()=>newsDialog.close();
-by("news-back").onclick=backNews;
-newsDialog.addEventListener("close",()=>{
- const target=newsReturn;newsReturn=null;newsBackToSummary=false;
- if(target?.isConnected&&!target.hidden)focus(target);
-});
-newsDialog.addEventListener("cancel",e=>{e.preventDefault();backNews()});
-newsDialog.addEventListener("click",e=>{
- if(e.target!==newsDialog)return;
- const r=newsDialog.getBoundingClientRect();
- if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)newsDialog.close();
-});
-
 function loadCatalog(owner,target,series,signal){
  return target==="live"?api.live(owner,signal):target==="episodes"?api.episodes(owner,series,signal):api.library(owner,target,signal);
 }
@@ -1529,16 +1412,11 @@ async function refreshCatalogs(){
  try{
   await ensureSession();
   if(config!==owner||ac.signal.aborted)return;
-  const [previous,tracked,fresh]=await Promise.all([
-   Promise.all(newsKeys.map(async key=>[key,knownList(catalogues,key)?catalogues[key]:await readCatalog(owner,key)])).then(Object.fromEntries),
-   readNews(owner),
-   Promise.all(newsKeys.map(async key=>[key,key==="live"&&!format?[]:await loadCatalog(owner,key,null,ac.signal)])).then(Object.fromEntries)
-  ]);
+  const sections=["live","movies","series"];
+  const fresh=Object.fromEntries(await Promise.all(sections.map(async key=>[key,key==="live"&&!format?[]:await loadCatalog(owner,key,null,ac.signal)])));
   if(config!==owner||ac.signal.aborted)return;
   cancelRoute();cacheGeneration++;catalogues=fresh;episodeCache.clear();descriptions.clear();covers.clear();
-  const news=refreshNews(previous,fresh,tracked,!!format);
-  newsSeen.clear();newsState=news.history;newsSummary=news.summary;
-  const persisted=replaceCatalogs(owner,fresh,news.history);
+  const persisted=replaceCatalogs(owner,fresh);
   if(!by("library-layout").hidden&&section!=="episodes"){
    const scroll=channels.scrollTop,group=by("groups").value;
    catalogue=fresh[section];viewCache=null;groups();
@@ -1546,13 +1424,7 @@ async function refreshCatalogs(){
    list();channels.scrollTop=scroll;
   }
   await persisted;
-  if(config===owner&&manualRefresh===ac){
-   note.textContent="تحدّثت القوائم. حلقات كل مسلسل بتتحدّث لما تفتحه.";
-   if(settingsPanel.open||(!document.querySelector("dialog[open]")&&!document.body.classList.contains("theater"))){
-    if(settingsPanel.open)settingsPanel.close();
-    newsReturn=by("settings");presentNews("");
-   }
-  }
+  if(config===owner&&manualRefresh===ac)note.textContent="تحدّثت القوائم. حلقات كل مسلسل بتتحدّث لما تفتحه.";
  }catch{if(config===owner)note.textContent="ما قدرنا نحدّث القوائم. النسخة المحفوظة زي ما هي."}
  finally{clearTimeout(timer);if(manualRefresh===ac){manualRefresh=null;control.disabled=false}}
 }
@@ -1623,7 +1495,10 @@ async function openLibrary(target,series=null,fromResume=false){
   }
  }
 }
-function liveShortcut(){void enterNewsLibrary("live")}
+function liveShortcut(){
+ if(section==="live"&&config&&Object.prototype.hasOwnProperty.call(catalogues,"live")){cancelRoute();browse()}
+ else if(routeTarget!=="live")void openLibrary("live");
+}
 for(const name of ["pointermove","pointerdown"])document.addEventListener(name,showHUD,{passive:true});
 
 function renderAccountState(){
@@ -1668,15 +1543,14 @@ by("reset").onclick=()=>{
 };
 by("allow-http").onchange=renderAccountState;
 by("password-visibility").onclick=()=>setPasswordVisible(by("password").type==="password");
-by("home").onclick=goHome;for(const tile of document.querySelectorAll("[data-pick]"))tile.addEventListener("click",()=>void enterNewsLibrary(tile.dataset.pick));
-by("browse").onclick=()=>void enterNewsLibrary("live");by("movies").onclick=()=>void enterNewsLibrary("movies");by("series").onclick=()=>void enterNewsLibrary("series");by("back-series").onclick=backToSeries;by("favorites").onclick=favorites;by("close").onclick=closeSources;
+by("home").onclick=goHome;for(const tile of document.querySelectorAll("[data-pick]"))tile.addEventListener("click",()=>openLibrary(tile.dataset.pick));
+by("browse").onclick=liveShortcut;by("movies").onclick=()=>openLibrary("movies");by("series").onclick=()=>openLibrary("series");by("back-series").onclick=backToSeries;by("favorites").onclick=favorites;by("close").onclick=closeSources;
 by("play").onclick=()=>{if(current&&(video.hidden||!mediaSource()))selectChannel(current);else togglePlay()};by("star").onclick=toggleStar;
 function leaveTheater(){
  const origin=playTheaterOrigin;playTheaterOrigin=null;theater(false);
  const row=origin?[...channels.querySelectorAll("button[data-id]")].find(b=>b.dataset.id===origin):null;
- focus(row||(by("video-surface").hidden?by("wide"):by("video-surface")));
+ focus(row||(!by("video-surface").hidden?by("video-surface"):by("play")));
 }
-by("wide").onclick=()=>{if(!document.body.classList.contains("theater"))theater(true)};
 by("video-surface").onclick=()=>{if(!by("video-surface").hidden)theater(true)};
 if(desktopMode||mobileMode){
  let wasNativeFullscreen=false;
@@ -1876,7 +1750,7 @@ function move(direction){
  focus(best);
 }
 const dirs={ArrowLeft:"left",ArrowRight:"right",ArrowUp:"up",ArrowDown:"down",37:"left",38:"up",39:"right",40:"down"};
-const seriesShortcut=()=>{if(!document.querySelector("dialog[open]"))void enterNewsLibrary("series")};
+const seriesShortcut=()=>{if(!document.querySelector("dialog[open]"))void openLibrary("series")};
 const colored=desktopMode||mobileMode?{}:{403:liveShortcut,404:()=>{if(current)by("play").click()},405:()=>{if(!panel.open)favorites()},406:seriesShortcut,ColorF0Red:liveShortcut,ColorF1Green:()=>{if(current)by("play").click()},ColorF2Yellow:()=>{if(!panel.open)favorites()},ColorF3Blue:seriesShortcut};
 function canGoBack(){
  return !!libraryRequest||!!document.querySelector("dialog[open]")||document.body.classList.contains("theater")||(!by("library-layout").hidden&&!!config);
@@ -1902,14 +1776,13 @@ function backOne(){
   if(drawerFromResults){categoryRestore=drawerFromResults.before;categoryTrail.delete(contextKey())}
   category.close();return true
  }
- if(newsDialog.open){backNews();return true}
  if(by("synopsis").open){by("synopsis").close();return true}
  if(by("update-dialog").open){by("update-dialog").close();return true}
  if(by("settings-dialog").open){by("settings-dialog").close();return true}
  if(panel.open){closeSources();return true}
  if(libraryRequest){cancelRoute();return true}
- if(restoreEpisodeSpot())return true;
  if(document.body.classList.contains("theater")){leaveTheater();return true}
+ if(restoreEpisodeSpot())return true;
  if(inVOD()&&current&&!by("library-layout").hidden){
   const selected=renderedItems.get(itemKey(current))||highlighted;stop();highlighted=null;choosePreview(selected);
   focus([...channels.querySelectorAll("button[data-id]")].find(b=>highlighted&&b.dataset.id===itemKey(highlighted))||channels.querySelector("button")||by("home"));return true
@@ -1954,10 +1827,16 @@ document.addEventListener("keydown",e=>{
  }
  const quiet=document.body.classList.contains("hud-quiet");
  showHUD();
- if(document.activeElement===by("video-surface")&&(e.key==="Enter"||e.key===" "||e.keyCode===13)){e.preventDefault();if(!e.repeat)by("video-surface").click();return}
- if(quiet&&(e.key==="Enter"||e.key===" "||e.keyCode===13)){e.preventDefault();return}
+ const activate=isRemoteOK(e)||e.key===" ";
+ const surface=by("video-surface"),seek=by("seek"),control=document.activeElement;
+ if(activate&&control===surface&&!surface.hidden){e.preventDefault();if(!e.repeat)surface.click();return}
+ // OK toggles playback on the timeline; the native range still handles left/right seeking.
+ if(activate&&control===seek&&!by("seekbar").hidden){
+  e.preventDefault();if(!e.repeat)by("play").click();return;
+ }
+ if(quiet&&activate){e.preventDefault();return}
  const hot=colored[e.key]||colored[e.keyCode];
- if(hot){e.preventDefault();if(!e.repeat&&!newsDialog.open)hot();return}
+ if(hot){e.preventDefault();if(!e.repeat)hot();return}
  if(e.key==="Escape"||e.key==="BrowserBack"||e.keyCode===461){
   if(e.repeat){if(canGoBack())e.preventDefault();return}
   if(backOne()){e.preventDefault();syncBackGuard();return}
@@ -1981,9 +1860,16 @@ document.addEventListener("keydown",e=>{
   if(atEdge&&!categoryToggle.hidden){e.preventDefault();focus(categoryToggle);return}
  }
  if(dir==="right"&&active===categoryToggle){e.preventDefault();focus(search);return}
- if(dir==="left"&&active===categoryToggle){
+ const languageToggle=by("arabic-only");
+ if(!languageToggle.hidden&&dir==="left"&&active===categoryToggle){e.preventDefault();focus(languageToggle);return}
+ if(dir==="right"&&active===languageToggle){e.preventDefault();focus(categoryToggle);return}
+ if(dir==="left"&&(active===categoryToggle||active===languageToggle)){
   const target=!videoSurface.hidden?videoSurface:spot.getClientRects().length?spot:null;
-  if(target){e.preventDefault();returnCard=categoryToggle;focus(target);return}
+  if(target){e.preventDefault();returnCard=active;focus(target);return}
+ }
+ if(!document.querySelector("dialog[open]")&&!by("seekbar").hidden){
+  if(dir==="up"&&active.closest("#transport .controls")){e.preventDefault();focus(seek);return}
+  if(dir==="down"&&active===seek){e.preventDefault();focus(by("play"));return}
  }
  if(active?.tagName==="INPUT"&&active.type!=="checkbox"&&(dir==="left"||dir==="right"))return;
  e.preventDefault();move(dir);
@@ -2051,7 +1937,7 @@ by("version").textContent=version;
 by("settings").onclick=()=>{if(!settingsPanel.open)settingsPanel.showModal();showSubscription();if(!manualRefresh)by("settings-catalogs").disabled=false;focus(by("settings-account"))};
 by("settings-catalogs").onclick=refreshCatalogs;
 by("settings-close").onclick=()=>settingsPanel.close();
-settingsPanel.addEventListener("close",()=>{if(!panel.open&&!updatePanel.open&&!newsDialog.open)focus(by("settings"))});
+settingsPanel.addEventListener("close",()=>{if(!panel.open&&!updatePanel.open)focus(by("settings"))});
 by("settings-account").onclick=()=>{settingsFrom="settings-account";settingsPanel.close();openSources()};
 by("settings-refresh").onclick=()=>{settingsFrom="settings-refresh";settingsPanel.close();by("updates").click()};
 by("updates").onclick=async()=>{

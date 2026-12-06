@@ -11,8 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="basel-flix-mobile-192.png">
 <meta name="theme-color" content="#15131e">
-<link rel="stylesheet" href="style.css?v=1.4.25">
-<script defer src="provider.js?v=1.4.25"></script><script defer src="app.js?v=1.4.25"></script><script defer src="mobile-install.js"></script>
+<link rel="stylesheet" href="style.css">
+<script defer src="provider.js"></script><script defer src="app.js"></script><script defer src="mobile-install.js"></script>
 </head>
 <body>
  <div class="flix-intro" id="flix-intro" aria-hidden="true">
@@ -45,12 +45,12 @@
   <div id="live-group-options"></div>
  </aside>
  <aside id="catalog" class="rail" aria-label="دليل القنوات">
-  <div class="rail-top"><div><h1 id="rail-title">القنوات</h1><span class="catalog-meta"><span id="count">٠ قناة</span><span id="catalog-order" hidden></span></span><button id="resume-toggle" type="button" aria-controls="resume-shelf" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1-6.4 2.6L3 8m0-4v4h4m3 0v8l6-4z"/></svg><span>كمّل المشاهدة</span></button><button id="news-open" class="news-open" type="button" aria-haspopup="dialog" aria-controls="whats-new" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4m0 10v4M3 12h4m10 0h4m-9-4 1.5 2.5L16 12l-2.5 1.5L12 16l-1.5-2.5L8 12l2.5-1.5z"/></svg>شو الجديد؟</button><button id="back-series" hidden>رجوع للمسلسلات</button></div>
+  <div class="rail-top"><div><h1 id="rail-title">القنوات</h1><span class="catalog-meta"><span id="count">٠ قناة</span><span id="catalog-order" hidden></span></span><button id="resume-toggle" type="button" aria-controls="resume-shelf" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1-6.4 2.6L3 8m0-4v4h4m3 0v8l6-4z"/></svg><span>كمّل المشاهدة</span></button><button id="back-series" hidden>رجوع للمسلسلات</button></div>
    <input id="search" type="search" placeholder="ابحث عن قناة" aria-label="ابحث عن قناة" autocomplete="off">
-   <button id="category-toggle" type="button" aria-haspopup="dialog" aria-controls="category-dialog" aria-expanded="false">
+   <div class="catalog-filters"><button id="category-toggle" type="button" aria-haspopup="dialog" aria-controls="category-dialog" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h8"/></svg>
     <span><small id="group-label">التصنيفات</small><strong id="current-group">الكل</strong></span>
-   </button>
+   </button><button id="arabic-only" type="button" aria-pressed="false" hidden>عربي فقط</button></div>
    <select id="groups" hidden aria-hidden="true" tabindex="-1"><option value="">الكل</option></select>
   </div>
   <div id="channels" class="channels"></div>
@@ -64,14 +64,13 @@
  </section>
  <section class="player" aria-labelledby="track">
   <div class="screen"><video id="video" hidden preload="none" playsinline aria-label="مشغّل القناة"></video>
-   <button id="video-surface" type="button" aria-label="الفيديو: اضغط موافق لملء الشاشة" hidden><span>موافق <b>ملء الشاشة</b></span></button>
-   <button id="wide" type="button" aria-label="ملء الشاشة" title="ملء الشاشة"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5m-11-5v5h5"/></svg><span>ملء الشاشة</span></button>
+   <button id="video-surface" type="button" aria-label="الفيديو: اضغط موافق لملء الشاشة" hidden></button>
    <button id="mobile-exit-theater" type="button" aria-label="رجوع من ملء الشاشة" title="رجوع" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-7-7 7 7-7 7"/></svg></button>
    <div id="stage" class="stage"><div aria-hidden="true" class="wave">◈</div><p class="eyebrow">بث التلفزيون</p><h2 id="stage-title">قنواتك في مكان واحد</h2><p id="stage-note">أضف اشتراكك من المزوّد لعرض القنوات.</p></div>
   </div>
   <div class="transport" id="transport">
    <div class="now"><div><span class="eyebrow" id="track-group">المشغّل</span><span id="zap-hint" aria-hidden="true" hidden>↑ السابقة · ↓ التالية</span><h2 id="track">اختار قناة</h2></div></div>
-   <div id="seekbar" class="seekbar" hidden><span id="played" dir="ltr">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع الفيديو"><span id="length" dir="ltr">–:––</span></div>
+   <div id="seekbar" class="seekbar" hidden><span id="played" dir="ltr">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع الفيديو. اضغط موافق للتشغيل أو الإيقاف المؤقت"><span id="length" dir="ltr">–:––</span></div>
    <div class="controls">
     <button id="play" aria-label="تشغيل" disabled>▶</button>
     <button id="desktop-pip" type="button" aria-label="صورة داخل صورة" aria-pressed="false" title="صورة داخل صورة" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 12h6v4h-6z"/></svg></button>
@@ -133,20 +132,9 @@
 </aside>
 <p id="catalog-refresh-status" role="status"></p>
 </dialog>
-<dialog id="whats-new" aria-labelledby="news-title" aria-describedby="news-note">
- <div class="news-surface">
-  <div class="news-head">
-   <div><p id="news-kicker" class="news-kicker">تحديث القوائم</p><h2 id="news-title">شو الجديد؟</h2></div>
-   <button id="news-close" type="button" class="news-close" aria-label="إغلاق"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-  </div>
-  <p id="news-note" class="news-note"></p>
-  <div id="news-cards" class="news-cards"></div>
-  <button id="news-back" type="button" class="news-back" hidden>رجوع للملخّص ←</button>
- </div>
-</dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.25</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.26"</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>
