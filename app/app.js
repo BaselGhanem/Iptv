@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.27";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.28";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -341,7 +341,7 @@ const inVOD=()=>section==="movies"||section==="series"||section==="episodes";
 const inGrid=()=>section==="movies"||section==="series";
 function trimCache(cache,max){while(cache.size>max)cache.delete(cache.keys().next().value)}
 function cancelDetails(){clearTimeout(detailTimer);detailTimer=0;if(detailRequest)detailRequest.abort();detailRequest=null}
-function resetPresentation(){arabicOnlySections.clear();clearTimeout(previewTimer);cancelDetails();highlighted=null;returnToSeries=null;covers.clear();logoResults.clear();descriptions.clear();episodeCache.clear();posterJobs=[]}
+function resetPresentation(){languagesBySection.clear();yearsBySection.clear();clearTimeout(previewTimer);cancelDetails();highlighted=null;returnToSeries=null;covers.clear();logoResults.clear();descriptions.clear();episodeCache.clear();posterJobs=[]}
 function requestCover(url,timeout=9000){
  if(!covers.has(url)){
   covers.set(url,(async()=>{
@@ -843,6 +843,8 @@ function groupName(raw){
 const recentOrder=new WeakMap();
 let groupStats=new Map();
 const category=by("category-dialog"),categoryList=by("category-options"),categoryQuery=by("category-query");
+const drawerLanguage=by("category-language"),drawerYear=by("category-year");
+let drawerFacet="";
 let closingCategoryToList=false,drawerFromResults=null,categoryRestore=null,categoryOrigin=null;
 let settingsFrom="",liveFilterResults=false;
 const categoryTrail=new Map();
@@ -926,8 +928,33 @@ function channelName(item){
 }
 const groupIndex=new WeakMap();
 let viewCache=null;
-const arabicOnlySections=new Set();
-const arabicOnly=()=>inGrid()&&arabicOnlySections.has(section);
+const languagesBySection=new Map();
+const currentLanguage=()=>inGrid()?languagesBySection.get(section)||"":"";
+const yearsBySection=new Map();
+const currentYear=()=>inGrid()?yearsBySection.get(section)||"":"";
+const yearCache=new WeakMap(),catalogYearCache=new WeakMap();
+const westernDigits=text=>String(text||"").normalize("NFKC").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c<="٩"?0x660:0x6f0)));
+function vodYear(item){
+ if(yearCache.has(item))return yearCache.get(item);
+ const name=westernDigits(item.name),group=westernDigits(item.group);
+ const tagged=name.match(/[(\[]\s*((?:18|19|20|21)\d{2})\s*[)\]]/)?.[1]||"";
+ const ramadanYear=text=>{
+  if(!ramadanLabel.test(text))return "";
+  const years=[...new Set(text.match(/\b(?:18|19|20|21)\d{2}\b/g)||[])];
+  return years.length===1?years[0]:"";
+ };
+ const provided=westernDigits(item.year);
+ const year=/^(?:18|19|20|21)\d{2}$/.test(provided)?provided:tagged||ramadanYear(name)||ramadanYear(group);
+ yearCache.set(item,year);
+ return year;
+}
+function catalogYears(){
+ if(!catalogYearCache.has(catalogue)){
+  catalogYearCache.set(catalogue,[...new Set(catalogue.map(vodYear).filter(Boolean))].sort((a,b)=>Number(b)-Number(a)));
+ }
+ return catalogYearCache.get(catalogue);
+}
+const matchesCatalogFilters=(item,language,year)=>(!language||vodLanguage(item)===language)&&(!year||vodYear(item)===year);
 function catalogueGroups(){
  if(!groupIndex.has(catalogue)){
   const map=new Map();
@@ -1087,29 +1114,76 @@ const mixedShelf=/(?:^|[^a-z])(?:mixed|international|worldwide|multi[- ]?(?:audi
 const dubbingLabel=/(?:^|[^a-z])(?:dub(?:bed|bing|s)?|voice[- ]?over)(?=$|[^a-z])|دبلج/i;
 const subtitleLabel=/(?:^|[^a-z])(?:subtitled|subtitles?|subbed|subbed[- ]?ar)(?=$|[^a-z])|مترجم|ترجمه/i;
 const arabicRegionTag=/(?:^|[^a-z0-9])(?:uae|gcc|gulf|khaleeji|levant)(?=$|[^a-z0-9])/i;
-const arabicFilterCache=new WeakMap();
-function arabicVOD(item){
- if(arabicFilterCache.has(item))return arabicFilterCache.get(item);
- const language=normalize(item.language||""),original=normalize(item.originalLanguage||""),
+const languageNames={
+ ar:"العربية",en:"الإنجليزية",tr:"التركية",hi:"الهندية",ur:"الأردية",fa:"الفارسية",fr:"الفرنسية",es:"الإسبانية",de:"الألمانية",
+ it:"الإيطالية",pt:"البرتغالية",ko:"الكورية",ja:"اليابانية",zh:"الصينية",ru:"الروسية",ta:"التاميلية",te:"التيلوغو",ml:"المالايالامية",
+ bn:"البنغالية",pa:"البنجابية",el:"اليونانية",nl:"الهولندية",pl:"البولندية",id:"الإندونيسية",ms:"الملايوية",th:"التايلاندية",
+ vi:"الفيتنامية",tl:"الفلبينية",sv:"السويدية",da:"الدنماركية",no:"النرويجية",uk:"الأوكرانية",he:"العبرية",ku:"الكردية",und:"غير محددة"
+};
+const languageAliasPatterns={
+ ar:"arabic|عربي[هة]?|العربي[هة]?|العرب|عربى",en:"english|الانجليزي[هة]?|انجليزي[هة]?",tr:"turkish|turkce|التركي[هة]?|تركي[هة]?",
+ hi:"hindi|هندي[هة]?|الهندي[هة]?",ur:"urdu|اردي[هة]?|الاردي[هة]?|اوردو",fa:"persian|farsi|فارسي[هة]?|الفارسي[هة]?",
+ fr:"french|francais|فرنسي[هة]?|الفرنسي[هة]?",es:"spanish|espanol|اسباني[هة]?|الاسباني[هة]?",de:"german|deutsch|الماني[هة]?|الالماني[هة]?",
+ it:"italian|italiano|ايطالي[هة]?|الايطالي[هة]?",pt:"portuguese|portugues|برتغالي[هة]?|البرتغالي[هة]?",ko:"korean|كوري[هة]?|الكوري[هة]?",
+ ja:"japanese|ياباني[هة]?|الياباني[هة]?",zh:"chinese|mandarin|cantonese|صيني[هة]?|الصيني[هة]?",ru:"russian|روسي[هة]?|الروسي[هة]?",
+ ta:"tamil|تاميل",te:"telugu|تيلوغو",ml:"malayalam|مالايالام",bn:"bengali|bangla|بنغالي[هة]?",pa:"punjabi|بنجابي[هة]?",
+ el:"greek|يوناني[هة]?",nl:"dutch|هولندي[هة]?",pl:"polish|بولندي[هة]?",id:"indonesian|اندونيسي[هة]?",ms:"malay|ملايو",
+ th:"thai|تايلاندي[هة]?",vi:"vietnamese|فيتنامي[هة]?",tl:"tagalog|filipino|فلبيني[هة]?",sv:"swedish|سويدي[هة]?",
+ da:"danish|دنماركي[هة]?",no:"norwegian|نرويجي[هة]?",uk:"ukrainian|اوكراني[هة]?",he:"hebrew|عبري[هة]?",ku:"kurdish|كردي[هة]?"
+};
+const languageCodes={ara:"ar",arb:"ar",eng:"en",tur:"tr",hin:"hi",urd:"ur",fas:"fa",per:"fa",fra:"fr",fre:"fr",spa:"es",
+ deu:"de",ger:"de",ita:"it",por:"pt",kor:"ko",jpn:"ja",zho:"zh",chi:"zh",cmn:"zh",rus:"ru",tam:"ta",tel:"te",mal:"ml",
+ ben:"bn",pan:"pa",ell:"el",gre:"el",nld:"nl",dut:"nl",pol:"pl",ind:"id",msa:"ms",may:"ms",tha:"th",vie:"vi",tgl:"tl",
+ fil:"tl",swe:"sv",dan:"da",nor:"no",ukr:"uk",heb:"he",kur:"ku"};
+const languagePatterns=Object.entries(languageAliasPatterns).map(([code,alias])=>[code,new RegExp("(?:^|[^a-z0-9\\u0621-\\u064a])(?:"+alias+")(?=$|[^a-z0-9\\u0621-\\u064a])","i")]);
+const languageCache=new WeakMap(),languageHintsCache=new Map();
+function languageHints(text,metadata=false){
+ const key=(metadata?"m:":"s:")+text;
+ if(languageHintsCache.has(key))return languageHintsCache.get(key);
+ const hints=new Set();
+ for(const [code,pattern] of languagePatterns)if(pattern.test(text))hints.add(code);
+ // Read two/three-letter language codes only as standalone tokens, not words in a title.
+ if(metadata){
+  for(const value of text.split(/[\s|,;/+]+/)){
+   const code=value.match(/^([a-z]{2,3})(?:[-_][a-z]{2,4})?$/)?.[1];
+   if(code&&code!=="und"&&(languageNames[code]||languageCodes[code]))hints.add(languageCodes[code]||code);
+  }
+ }else{
+  const prefix=text.match(/^[[\s]*(ar|ara|en|eng|tr|tur|fr|fra|es|spa|hi|hin|ko|kor|ja|jpn|zh|zho)[\])\s]*[|:\-]/)?.[1];
+  if(prefix)hints.add(languageCodes[prefix]||prefix);
+ }
+ const result=hints.size===1?[...hints][0]:hints.size>1?"und":"";
+ if(languageHintsCache.size>=2500)languageHintsCache.clear();
+ languageHintsCache.set(key,result);return result;
+}
+function vodLanguage(item){
+ if(languageCache.has(item))return languageCache.get(item);
+ const original=normalize(item.originalLanguage||""),language=normalize(item.language||""),
   name=normalize(item.name||""),group=normalize(item.group||""),region=normalize(item.region||"");
  const dubbed=[name,group,language,original].some(label=>dubbingLabel.test(label));
  const subtitled=[name,group,language].some(label=>subtitleLabel.test(label));
- const nativeArabic=arabicLabel.test(original);
- const known=!!original&&!/^(?:unknown|und|n\/a|none|multi|multiple|mixed|غير محدد|غير معروف)$/.test(original);
- let matches=false;
- if(!dubbed){
-  if(nativeArabic)matches=true;
-  else if(!known&&!subtitled&&!explicitOther.test(language)&&!explicitOther.test(name)&&!explicitOther.test(group)){
-   const nativeTitle=arabicLabel.test(name)||ramadanLabel.test(name);
+ const explicit=languageHints(original,true);
+ let result=explicit;
+ if(dubbed&&(!explicit||explicit==="ar"))result="und";
+ if(!result&&!dubbed){
+  const audio=languageHints(language,true),groupHint=mixedShelf.test(group)?"":languageHints(group),tags=(name.match(/^[^|]{1,16}[|:]|[[\(][^\])]{1,20}[\])]/g)||[]).join(" ");
+  const itemHint=languageHints(tags.replace(/[\[\]()]/g,""),true);
+  if(audio&&(!subtitled||audio!=="ar"))result=audio;
+  else if(itemHint&&(!subtitled||itemHint!=="ar"))result=itemHint;
+  else if(!subtitled&&ramadanLabel.test(name)&&!explicitOther.test(name)&&(!groupHint||groupHint==="ar"))result="ar";
+  else if(!subtitled&&groupHint)result=groupHint;
+  else if(!subtitled&&!mixedShelf.test(group)){
    const localOrigin=localityCode.test(region)||menaLabel.test(region)||arabicRegionTag.test(region);
-   const clearlyArabicGroup=!mixedShelf.test(group)&&(arabicGroup(group)||arabicRegionTag.test(group));
+   const localShelf=arabicGroup(group)||arabicRegionTag.test(group);
    const arabicLetters=name.match(/[\u0621-\u064a]/g)?.length||0,latinLetters=name.match(/[a-z]/g)?.length||0;
-   const mostlyArabicTitle=arabicLetters>=3&&arabicLetters>latinLetters*1.25;
-   matches=arabicLabel.test(language)||nativeTitle||localOrigin||clearlyArabicGroup||(!mixedShelf.test(group)&&mostlyArabicTitle);
+   if(!explicitOther.test(name)&&(!explicitOther.test(group))&&(localOrigin||localShelf||ramadanLabel.test(name)||(arabicLetters>=3&&arabicLetters>latinLetters*1.25)))result="ar";
+   else if(/^(?:turkey|turkiye|tr|تركيا)$/.test(region))result="tr";
+   else if(/^(?:south korea|kr|كوريا الجنوبيه)$/.test(region))result="ko";
+   else if(/^(?:japan|jp|اليابان)$/.test(region))result="ja";
+   else if(/^(?:iran|ir|ايران)$/.test(region))result="fa";
   }
  }
- arabicFilterCache.set(item,matches);
- return matches;
+ result=result||"und";languageCache.set(item,result);return result;
 }
 const localityCode=/^(?:jo|ps|sa|qa|ae|kw|om|bh|eg|lb|sy|iq|ma|dz|tn|ly|sd|ye)$/i;
 const sourceArabicChannels=/^(?:aljazeera(?:mubasher|documentary|arabic)?|alarabiy(?:a|ah)|alhadath|alikhbariy(?:a|ah)|jordan(?:ian)?tv|almamlaka(?:tv)?|royatv|mayadeen|almanar|annahar(?:tv)?|alhayat(?:tv)?|mbc[145]|mbcmasr[12]?|rotana(?:cinema|classic|drama)|beinsports(?:arabic)?[0-9]+)$/i;
@@ -1139,14 +1213,17 @@ function priorityGroups(options,scope){
  const all=options.filter(x=>!x[0]),groups=options.filter(x=>x[0]);
  return all.concat(arabicFirst(applyListOrder(groups,scope,x=>x[0]),x=>arabicGroup(x[0])));
 }
+function matchesKeyword(item,keyword,marked){
+ return (!marked||fav.has(itemKey(item)))&&(!keyword||(item.searchName||(item.searchName=normalize(item.name+" "+channelName(item)))).includes(keyword));
+}
 function visibleList(){
- const q=by("search").value,group=by("groups").value,marked=favoritesOnly,arabic=arabicOnly();
- if(viewCache?.catalogue===catalogue&&viewCache.q===q&&viewCache.group===group&&viewCache.marked===marked&&viewCache.arabic===arabic)return viewCache.items;
+ const q=by("search").value,group=by("groups").value,marked=favoritesOnly,language=currentLanguage(),year=currentYear();
+ if(viewCache?.catalogue===catalogue&&viewCache.q===q&&viewCache.group===group&&viewCache.marked===marked&&viewCache.language===language&&viewCache.year===year)return viewCache.items;
  const keyword=normalize(q),source=group?catalogueGroups().get(group)||[]:inGrid()?newestCatalog().items:catalogue;
- const matching=!marked&&!keyword&&!arabic?source:source.filter(i=>(!arabic||arabicVOD(i))&&(!marked||fav.has(itemKey(i)))&&(!keyword||(i.searchName||(i.searchName=normalize(i.name+" "+channelName(i)))).includes(keyword)));
+ const matching=!marked&&!keyword&&!language&&!year?source:source.filter(i=>matchesCatalogFilters(i,language,year)&&matchesKeyword(i,keyword,marked));
  const ordered=applyListOrder(matching,browseOrderScope(),itemKey);
  const items=section==="episodes"?ordered:arabicFirst(ordered,arabicItem);
- viewCache={catalogue,q,group,marked,arabic,items};return items;
+ viewCache={catalogue,q,group,marked,language,year,items};return items;
 }
 function groups(){
  const el=by("groups"),val=el.value;el.textContent="";
@@ -1166,10 +1243,64 @@ function paintLiveGroups(names){
   b.addEventListener("click",()=>{liveFilterResults=!!value;by("groups").value=value;page=0;list()});side.append(b);
  }
 }
+let facetCache=null;
+function catalogFacets(){
+ const language=currentLanguage(),year=currentYear(),group=by("groups").value,keyword=normalize(by("search").value),marked=favoritesOnly;
+ if(!marked&&facetCache?.catalogue===catalogue&&facetCache.language===language&&facetCache.year===year&&facetCache.group===group&&facetCache.keyword===keyword)return facetCache;
+ const counts=new Map(),yearCounts=new Map(),languageCounts=new Map();let total=0,yearTotal=0,languageTotal=0;
+ for(const item of catalogue){
+  if(!matchesKeyword(item,keyword,marked))continue;
+  const inCategory=!group||item.group===group,itemYear=vodYear(item),inYear=!year||year===itemYear,code=vodLanguage(item);
+  if(inCategory&&inYear){languageTotal++;languageCounts.set(code,(languageCounts.get(code)||0)+1)}
+  if(language&&code!==language)continue;
+  if(inYear){total++;counts.set(item.group,(counts.get(item.group)||0)+1)}
+  if(inCategory){yearTotal++;if(itemYear)yearCounts.set(itemYear,(yearCounts.get(itemYear)||0)+1)}
+ }
+ const result={catalogue,language,year,group,keyword,counts,total,yearCounts,yearTotal,languageCounts,languageTotal};
+ if(!marked)facetCache=result;
+ return result;
+}
+function syncLanguageShortcut(){
+ const button=by("language-filter"),language=currentLanguage();
+ button.textContent=language?languageNames[language]:"اللغة";
+ button.dataset.filtered=String(!!language);
+}
 function paintCategory(){
+ const filterable=inGrid(),year=currentYear(),language=currentLanguage(),years=filterable?catalogYears():[],facets=filterable?catalogFacets():null;
+ const filters=by("category-filters");
+ filters.hidden=!filterable;category.classList.toggle("with-catalog-filters",filterable);
+ drawerYear.hidden=!years.length;
+ drawerYear.textContent="السنة: "+(year?number.format(Number(year)):"الكل");
+ drawerLanguage.textContent="اللغة: "+(language?languageNames[language]:"الكل");
+ drawerYear.setAttribute("aria-expanded",String(drawerFacet==="year"));
+ drawerLanguage.setAttribute("aria-expanded",String(drawerFacet==="language"));
+ categoryList.setAttribute("aria-label",drawerFacet==="year"?"خيارات السنة":drawerFacet==="language"?"خيارات اللغة":"خيارات التصنيف");
+ if(drawerFacet){
+  const isYear=drawerFacet==="year",selection=isYear?year:language;
+  const counts=isYear?facets.yearCounts:facets.languageCounts;
+  const choices=isYear?years:[...new Set([...counts.keys(),selection].filter(Boolean))].sort((a,b)=>a==="ar"?-1:b==="ar"?1:a==="und"?1:b==="und"?-1:languageNames[a].localeCompare(languageNames[b],"ar"));
+  categoryList.textContent="";categoryList.scrollTop=0;
+  for(const value of ["",...choices.filter(value=>counts.has(value)||value===selection)]){
+   const button=document.createElement("button");
+   button.type="button";button.className="category-row";button.dataset[drawerFacet]=value;
+   button.setAttribute("aria-pressed",String(selection===value));
+   const label=document.createElement("span"),count=document.createElement("small");
+   label.textContent=value?(isYear?number.format(Number(value)):languageNames[value]):isYear?"كل السنوات":"كل اللغات";
+   count.textContent=number.format(value?counts.get(value)||0:isYear?facets.yearTotal:facets.languageTotal);
+   button.append(label,count);
+   button.onclick=()=>{
+    const selections=isYear?yearsBySection:languagesBySection;
+    if(value)selections.set(section,value);else selections.delete(section);
+    page=0;list();closeFacetOptions();
+   };
+   categoryList.append(button);
+  }
+  return;
+ }
  const selected=by("groups").value,q=normalize(categoryQuery.value);
  categoryList.textContent="";categoryList.scrollTop=0;
- const options=[["",catalogue.length],...[...by("groups").options].slice(1).map(o=>[o.value,groupStats.get(o.value)])];
+ const counts=facets?.counts||groupStats;
+ const options=[["",facets?.total??catalogue.length],...[...by("groups").options].slice(1).map(o=>[o.value,counts.get(o.value)||0]).filter(x=>x[1]>0||x[0]===selected)];
  for(const [name,count] of section==="episodes"?applyListOrder(options,"filters:"+contextKey(),x=>x[0]):priorityGroups(options,"filters:"+contextKey())){
   const label=groupName(name);if(q&&!normalize(label).includes(q)&&!normalize(name).includes(q))continue;
   const button=document.createElement("button"),text=document.createElement("span"),n=document.createElement("small");
@@ -1188,24 +1319,33 @@ function paintCategory(){
  }
  if(!categoryList.children.length){const message=document.createElement("p");message.className="empty";message.textContent="ما في تصنيف مطابق.";categoryList.append(message)}
 }
-function openCategory(prior=null,origin=null){
+function openCategory(prior=null,origin=null,facet=""){
  if(category.open)return;
- drawerFromResults=prior;categoryRestore=null;closingCategoryToList=false;categoryOrigin=origin;
+ drawerFromResults=prior;categoryRestore=null;closingCategoryToList=false;categoryOrigin=origin;drawerFacet=facet;
  by("category-title").textContent=section==="episodes"?"اختيار الموسم":"التصنيفات";
- categoryQuery.value=prior?.drawerQuery||"";paintTvField(categoryQuery);paintCategory();category.showModal();by("category-toggle").setAttribute("aria-expanded","true");
+ categoryQuery.value=prior?.drawerQuery||"";paintTvField(categoryQuery);paintCategory();category.showModal();
+ for(const id of ["category-toggle","language-filter"])by(id).setAttribute("aria-expanded","true");
  focus(categoryList.querySelector('[aria-pressed="true"]')||categoryList.querySelector("button")||by("category-close"));
 }
 by("category-toggle").onclick=()=>openCategory();
-by("arabic-only").onclick=()=>{
- if(!inGrid())return;
- if(arabicOnly())arabicOnlySections.delete(section);else arabicOnlySections.add(section);
- page=0;list();focus(by("arabic-only"));
-};
+by("language-filter").onclick=()=>{if(inGrid())openCategory(null,by("language-filter"),"language")};
+function closeFacetOptions(){
+ const control=drawerFacet==="year"?drawerYear:drawerLanguage;
+ drawerFacet="";paintCategory();focus(control);
+}
+function openFacetOptions(facet){
+ if(drawerFacet===facet){closeFacetOptions();return}
+ drawerFacet=facet;paintCategory();
+ focus(categoryList.querySelector('[aria-pressed="true"]')||categoryList.querySelector("button"));
+}
+drawerLanguage.onclick=()=>openFacetOptions("language");
+drawerYear.onclick=()=>openFacetOptions("year");
 categoryQuery.oninput=paintCategory;
 by("category-close").onclick=()=>category.close();
 category.addEventListener("close",()=>{
  if(orderDrag?.parent===categoryList)finishListMove(false);
- by("category-toggle").setAttribute("aria-expanded","false");
+ drawerFacet="";
+ for(const id of ["category-toggle","language-filter"])by(id).setAttribute("aria-expanded","false");
  const prior=categoryRestore;categoryRestore=null;drawerFromResults=null;
  if(prior){restoreBrowse(prior);focus(ensureCard(prior.id)||by("category-toggle"))}
  else focus(closingCategoryToList?channels.querySelector("button")||by("category-toggle"):categoryOrigin?.isConnected?categoryOrigin:by("category-toggle"));
@@ -1232,8 +1372,8 @@ function list(){
  document.body.classList.toggle("live-shelf",section==="live");
  by("live-groups").hidden=section!=="live";by("category-toggle").hidden=section==="live";
  by("category-toggle").parentElement.hidden=section==="live";
- by("arabic-only").hidden=!inGrid();
- by("arabic-only").setAttribute("aria-pressed",String(arabicOnly()));
+ by("language-filter").hidden=!inGrid();
+ syncLanguageShortcut();
  if(section==="live"){
   const selected=by("groups").value;
   for(const b of by("live-group-options").children)b.setAttribute("aria-pressed",String(b.dataset.group===selected));
@@ -1718,9 +1858,15 @@ function move(direction){
  }
  if(categoryList.contains(active)&&(direction==="up"||direction==="down")){
   if(focusSibling(active,direction==="down","button"))return;
-  if(direction==="up"){focus(categoryQuery);return}
+  if(direction==="up"){focus(drawerFacet==="year"?drawerYear:inGrid()?drawerLanguage:categoryQuery);return}
  }
- if(category.open&&direction==="down"&&(active===categoryQuery||active===tvFields.get(categoryQuery)?.button)&&categoryList.querySelector("button")){focus(categoryList.querySelector("button"));return}
+ if(category.open&&(active===drawerLanguage||active===drawerYear)){
+  if(direction==="up"){focus(categoryQuery);return}
+  if(direction==="down"){focus(categoryList.querySelector('[aria-pressed="true"]')||categoryList.querySelector("button"));return}
+ }
+ if(category.open&&direction==="down"&&(active===categoryQuery||active===tvFields.get(categoryQuery)?.button)){
+  focus(inGrid()?drawerLanguage:categoryList.querySelector("button"));return;
+ }
  if(channels.contains(active)&&active.matches("button[data-id]")&&(direction==="left"||direction==="right")){
   const beside=sideNeighbor(active,direction);if(focus(beside))return;
   if(direction==="right"&&inGrid()&&!category.open){openCategory(null,active);return}
@@ -1791,6 +1937,7 @@ function backOne(){
  if(endTvEdit(true))return true;
  if(!resumePanel.hidden){closeResumePage();return true}
  if(category.open){
+  if(drawerFacet){closeFacetOptions();return true}
   if(drawerFromResults){categoryRestore=drawerFromResults.before;categoryTrail.delete(contextKey())}
   category.close();return true
  }
@@ -1864,8 +2011,12 @@ document.addEventListener("keydown",e=>{
  if(!e.repeat)categoryExitRepeat=false;
  if(dir==="left"&&e.repeat&&categoryExitRepeat){e.preventDefault();return}
  if(dir==="left"&&category.open&&editingField!==categoryQuery&&category.contains(document.activeElement)){
-  e.preventDefault();categoryExitRepeat=true;category.close();return;
+  e.preventDefault();categoryExitRepeat=true;
+  if(document.activeElement===drawerLanguage&&!drawerYear.hidden){focus(drawerYear);return}
+  if(drawerFacet){closeFacetOptions();return}
+  category.close();return;
  }
+ if(dir==="right"&&category.open&&document.activeElement===drawerYear){e.preventDefault();focus(drawerLanguage);return}
  if((dir==="up"||dir==="down")&&current?.kind==="live"&&section==="live"&&
     (document.body.classList.contains("theater")||document.activeElement===by("video-surface"))&&!document.querySelector("dialog[open]")){
   e.preventDefault();if(!e.repeat)zapChannel(dir==="up"?-1:1);return;
@@ -1878,8 +2029,8 @@ document.addEventListener("keydown",e=>{
   if(atEdge&&!categoryToggle.hidden){e.preventDefault();focus(categoryToggle);return}
  }
  if(dir==="right"&&active===categoryToggle){e.preventDefault();focus(search);return}
- const languageToggle=by("arabic-only");
- if(!languageToggle.hidden&&dir==="left"&&active===categoryToggle){e.preventDefault();focus(languageToggle);return}
+ const languageToggle=by("language-filter");
+ if(!languageToggle.hidden&&!languageToggle.disabled&&dir==="left"&&active===categoryToggle){e.preventDefault();focus(languageToggle);return}
  if(dir==="right"&&active===languageToggle){e.preventDefault();focus(categoryToggle);return}
  if(dir==="left"&&(active===categoryToggle||active===languageToggle)){
   const target=!videoSurface.hidden?videoSurface:spot.getClientRects().length?spot:null;

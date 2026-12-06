@@ -50,7 +50,7 @@
    <div class="catalog-filters"><button id="category-toggle" type="button" aria-haspopup="dialog" aria-controls="category-dialog" aria-expanded="false">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h12M4 18h8"/></svg>
     <span><small id="group-label">التصنيفات</small><strong id="current-group">الكل</strong></span>
-   </button><button id="arabic-only" type="button" aria-pressed="false" hidden>عربي فقط</button></div>
+   </button><button id="language-filter" type="button" aria-haspopup="dialog" aria-controls="category-dialog" aria-expanded="false" hidden>اللغة</button></div>
    <select id="groups" hidden aria-hidden="true" tabindex="-1"><option value="">الكل</option></select>
   </div>
   <div id="channels" class="channels"></div>
@@ -97,6 +97,10 @@
 <dialog id="category-dialog" aria-labelledby="category-title">
  <header class="drawer-head"><div><p class="eyebrow">مكتبة Basel Flix</p><h2 id="category-title">التصنيفات</h2></div><button id="category-close" type="button" aria-label="إغلاق التصنيفات">×</button></header>
  <input id="category-query" type="search" placeholder="ابحث في التصنيفات" aria-label="ابحث في التصنيفات" autocomplete="off">
+ <div id="category-filters" class="category-filters" hidden>
+  <button id="category-language" type="button" aria-controls="category-options" aria-expanded="false">اللغة: الكل</button>
+  <button id="category-year" type="button" aria-controls="category-options" aria-expanded="false" hidden>السنة: الكل</button>
+ </div>
  <div id="category-options" aria-label="خيارات التصنيف"></div>
 </dialog>
 <dialog id="source-dialog" aria-labelledby="source-title">
@@ -134,7 +138,7 @@
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.27"</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.28"</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>

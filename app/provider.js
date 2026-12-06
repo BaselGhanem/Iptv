@@ -81,10 +81,19 @@ function artwork(v,base,allowHttp){
  if(/^www\.[a-z0-9.-]+\.[a-z]{2,}(?:\/|$)/i.test(v))v="https://"+v;
  try{const u=new URL(v,base);return (!u.username&&!u.password&&(u.protocol==="https:"||(allowHttp&&u.protocol==="http:")))?u.href:""}catch{return ""}
 }
+function releaseYear(x){
+ const fields=[x.year,x.release_year,x.releaseYear,x.releaseDate,x.release_date,x.releasedate,x.first_air_date];
+ for(const field of fields){
+  const text=tidy(field,35).replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c<="٩"?0x660:0x6f0)));
+  const match=text.match(/\b(?:18|19|20|21)\d{2}\b/);
+  if(match)return match[0];
+ }
+ return "";
+}
 function presentation(x,base,allowHttp){
  const back=Array.isArray(x.backdrop_path)?x.backdrop_path[0]:x.backdrop_path;
  return {poster:[x.cover,x.stream_icon,x.movie_image,x.cover_big].map(v=>artwork(v,base,allowHttp)).find(Boolean)||"",backdrop:artwork(back,base,allowHttp),
-  plot:tidy(x.plot||x.description||x.overview,750),year:tidy(x.year||x.releaseDate||x.release_date||x.releasedate,35).match(/\b(?:18|19|20|21)\d{2}\b/)?.[0]||"",
+  plot:tidy(x.plot||x.description||x.overview,750),year:releaseYear(x),
   genre:tidy(x.genre,85),rating:tidy(x.rating_5based?"★ "+x.rating_5based+" / 5":x.rating&&x.rating!=="0"?"★ "+x.rating+" / 10":"",27),duration:tidy(x.duration,32),director:tidy(x.director,100),cast:tidy(x.cast||x.actors,420)};
 }
 async function details(config,item,signal){
