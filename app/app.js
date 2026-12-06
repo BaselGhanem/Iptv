@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.28";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.29";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -501,7 +501,7 @@ function paintSpot(item,loading=false){
  by("spot-title").textContent=item?.kind==="episode"?episodeLabel(item).title:channelName(item)||titles[section];
  const meta=[info.year,naturalGenre(info.genre)||(item?.group?groupName(item.group):""),info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
  by("spot-meta").textContent=meta;by("spot-meta").hidden=!meta;
- by("spot-plot").textContent=info.plot||(item?(loading?"جاري جلب النبذة…":"المزوّد ما أضاف نبذة لهذا العنوان."):"اختار عنوان من المكتبة لمعاينته.");
+ by("spot-plot").textContent=info.plot||(item?(loading?"جاري جلب النبذة…":(item.kind==="movie"||item.kind==="series"?"افتح التفاصيل لعرض النبذة أو البحث عنها.":"ما في نبذة للحلقة.")):"اختار عنوان من المكتبة لمعاينته.");
  by("spot-actions").hidden=!item;by("spot-more").hidden=!(info.plot||info.cast||info.director||item?.kind==="movie"||item?.kind==="series");
  setCover(by("spot-img"),info.backdrop||spotInfo(seriesItem).backdrop||seriesItem?.poster||info.poster||"");
  if(item){
@@ -516,17 +516,30 @@ function choosePreview(item){
  highlighted=item;
  if(!current)paintSpot(item);
 }
-async function loadSynopsis(item){
- const existing=spotInfo(item),key=itemKey(item);
- if(!config||existing.plot||descriptions.has(key)||!["movie","series"].includes(item?.kind))return existing;
- const active=config,c=new AbortController();
- const timer=setTimeout(()=>c.abort(),6500);
+const internetSynopsisCache=new Map();
+async function loadSynopsis(item,signal){
+ const existing=spotInfo(item);
+ if(!config||existing.plot||!["movie","series"].includes(item?.kind))return existing;
+ const active=config,key=itemKey(item),c=new AbortController(),abort=()=>c.abort();
+ const timer=setTimeout(abort,2800);
+ if(signal?.aborted)abort();else signal?.addEventListener("abort",abort,{once:true});
  try{
-  const info=await api.details(active,item,c.signal);
-  if(config===active){descriptions.set(key,info);trimCache(descriptions,95)}
+  if(!descriptions.has(key)){
+   const info=await api.details(active,item,c.signal);
+   if(config===active&&!signal?.aborted){descriptions.set(key,info);trimCache(descriptions,95)}
+  }
  }catch{}
- finally{clearTimeout(timer)}
- return spotInfo(item);
+ finally{clearTimeout(timer);signal?.removeEventListener("abort",abort)}
+ const info=spotInfo(item);
+ if(info.plot||signal?.aborted||active!==config)return info;
+ const year=info.year||vodYear(item),lookup={kind:item.kind,title:item.name,alternate:channelName(item),year};
+ const signature=JSON.stringify([lookup.kind,lookup.title,lookup.alternate,lookup.year]);
+ let external=internetSynopsisCache.get(signature);
+ if(!external){
+  external=await api.lookupPublicSynopsis(lookup,signal);
+  if(external&&!signal?.aborted){internetSynopsisCache.set(signature,external);trimCache(internetSynopsisCache,96)}
+ }
+ return external&&!signal?.aborted&&config===active?{...info,...external}:info;
 }
 function openItem(item){
  if(!item)return;
@@ -1094,7 +1107,9 @@ document.addEventListener("keyup",e=>{
  if(!orderPress||!isRemoteOK(e))return;
  const press=orderPress;clearTimeout(press.timer);orderPress=null;
  e.preventDefault();e.stopImmediatePropagation();
- if(!press.consumed&&press.button?.isConnected&&document.activeElement===press.button)press.button.click();
+ if(!press.consumed&&press.button?.isConnected&&document.activeElement===press.button){
+  if(!enterSeriesActions(press.button))press.button.click();
+ }
 },true);
 window.addEventListener("blur",()=>{
  clearTimeout(orderPress?.timer);orderPress=null;
@@ -1378,6 +1393,7 @@ function list(){
   const selected=by("groups").value;
   for(const b of by("live-group-options").children)b.setAttribute("aria-pressed",String(b.dataset.group===selected));
  }
+ document.body.classList.toggle("series-actions-layout",section==="series");
  document.body.classList.toggle("episode-layout",section==="episodes");document.body.classList.toggle("vod-layout",inVOD());document.body.classList.toggle("poster-layout",inGrid());
  by("catalog").setAttribute("aria-label",titles[section]);
  const heading=section==="episodes"?(arabicTitle(seriesItem?.name)||titles.episodes):titles[section];
@@ -1762,18 +1778,49 @@ for(const [id,delta] of [["episode-prev",-1],["episode-next",1]])by(id).onclick=
  if(by(id).disabled)focus(by("play"));
 };
 by("restart").onclick=()=>{if(watchable(current)){selectChannel(current,true);showHUD()}};
+let synopsisJob=null;
 by("spot-more").onclick=async()=>{
- const item=highlighted,d=by("synopsis");
- by("synopsis-title").textContent=channelName(highlighted)||"التفاصيل";
- by("synopsis-text").textContent="جارٍ جلب النبذة…";
+ const item=highlighted,d=by("synopsis"),body=by("synopsis-body"),p=by("synopsis-text");
+ if(!item)return;
+ synopsisJob?.abort();
+ const job=new AbortController();synopsisJob=job;
+ by("synopsis-title").textContent=channelName(item)||"التفاصيل";
+ body.scrollTop=0;p.removeAttribute("lang");p.textContent="جارٍ جلب النبذة…";
+ by("synopsis-source").hidden=true;
+ by("synopsis-source-link").removeAttribute("href");
  for(const field of ["director","cast"])by("synopsis-"+field).hidden=true;
  if(!d.open)d.showModal();focus(by("synopsis-close"));
- const info=await loadSynopsis(item);if(!d.open||highlighted!==item)return;
- by("synopsis-text").textContent=info.plot||"المزوّد ما أضاف نبذة لهذا العنوان.";
+ const info=await loadSynopsis(item,job.signal);if(!d.open||synopsisJob!==job||job.signal.aborted)return;
+ p.textContent=info.plot||"ما لقينا نبذة موثوقة مطابقة لهذا العنوان.";
+ if(info.sourceURL){
+  p.lang=info.sourceLang;
+  const link=by("synopsis-source-link");link.textContent="المصدر: "+info.sourceName;link.href=info.sourceURL;
+  by("synopsis-source").hidden=false;by("synopsis-license").hidden=!info.sourceLicense;
+ }
  for(const field of ["director","cast"]){const el=by("synopsis-"+field);el.hidden=!info[field];el.textContent=(field==="director"?"الإخراج: ":"البطولة: ")+(info[field]||"")}
 };
-by("synopsis-close").onclick=()=>by("synopsis").close();
-by("synopsis").addEventListener("close",()=>focus(by("spot-more")));
+function closeSynopsis(){
+ const dialog=by("synopsis");if(!dialog.open)return false;
+ synopsisJob?.abort();synopsisJob=null;dialog.close();focus(by("spot-more"));
+ return true;
+}
+by("synopsis-close").onclick=closeSynopsis;
+by("synopsis").addEventListener("close",()=>{
+ const dialog=by("synopsis");if(dialog.open||!synopsisJob)return;
+ synopsisJob.abort();synopsisJob=null;
+ if(document.activeElement===document.body||dialog.contains(document.activeElement))focus(by("spot-more"));
+});
+by("synopsis").addEventListener("keydown",e=>{
+ const vertical=e.key==="ArrowDown"||e.key==="ArrowUp"||e.keyCode===40||e.keyCode===38;
+ if(!vertical)return;
+ const down=e.key==="ArrowDown"||e.keyCode===40,body=by("synopsis-body"),active=document.activeElement;
+ if(active===by("synopsis-close")&&down){e.preventDefault();focus(body);return}
+ if(active!==body)return;
+ e.preventDefault();
+ if(!down&&body.scrollTop<=1){focus(by("synopsis-close"));return}
+ if(down&&body.scrollTop+body.clientHeight>=body.scrollHeight-2&&!by("synopsis-source").hidden){focus(by("synopsis-source-link"));return}
+ body.scrollTop+=down?Math.max(36,body.clientHeight/4):-Math.max(36,body.clientHeight/4);
+});
 by("spot-open").onclick=()=>{const item=highlighted;openItem(item);if(item?.kind!=="series"&&current===item&&!document.body.classList.contains("theater"))focus(by("play"))};
 by("spot-star").onclick=()=>{
  if(!highlighted)return;
@@ -1801,7 +1848,25 @@ channels.addEventListener("focusin",e=>{
  }
 });
 channels.addEventListener("click",e=>{const id=e.target.closest("button[data-id]")?.dataset.id;if(id)openItem(renderedItems.get(id))});
-let returnCard=null;
+let returnCard=null,seriesActionOrigin=null;
+const seriesActionIds=["spot-open","spot-more","spot-star"];
+function enterSeriesActions(card){
+ if(section!=="series"||!card||!channels.contains(card))return false;
+ const item=renderedItems.get(card.dataset.id);
+ if(item?.kind!=="series")return false;
+ clearTimeout(previewTimer);choosePreview(item);
+ if(!focus(by("spot-open")))return false;
+ seriesActionOrigin=card;
+ return true;
+}
+function isSeriesAction(button=document.activeElement){
+ return section==="series"&&seriesActionOrigin?.isConnected&&seriesActionIds.includes(button?.id);
+}
+function leaveSeriesActions(){
+ if(!isSeriesAction())return false;
+ const origin=seriesActionOrigin;seriesActionOrigin=null;
+ return focus(origin);
+}
 function sideNeighbor(from,direction){
  if(!inGrid())return null;
  const sibling=direction==="left"?from.nextElementSibling:from.previousElementSibling;
@@ -1819,6 +1884,15 @@ function focusSibling(active,forward,selector){
 }
 function move(direction){
  const active=document.activeElement;
+ if(isSeriesAction(active)){
+  const index=seriesActionIds.indexOf(active.id);
+  if(direction==="right"&&index===0){leaveSeriesActions();return}
+  if(direction==="left"||direction==="right"){
+   const next=seriesActionIds[index+(direction==="left"?1:-1)];
+   if(next)focus(by(next));
+  }
+  return;
+ }
  if(active.matches(".home-tile")&&(direction==="left"||direction==="right")){
   focusSibling(active,direction==="left",".home-tile");
   return;
@@ -1872,6 +1946,7 @@ function move(direction){
   if(direction==="right"&&inGrid()&&!category.open){openCategory(null,active);return}
   const surface=by("video-surface");
   if(direction==="left"&&!surface.hidden){returnCard=active;focus(surface);return}
+  if(direction==="left"&&enterSeriesActions(active))return;
   if(direction==="left"&&by("spot-open").getClientRects().length){returnCard=active;focus(by("spot-open"));return}
  }
  if((active===by("video-surface")||active===by("spot-open"))&&direction==="right"){
@@ -1941,11 +2016,12 @@ function backOne(){
   if(drawerFromResults){categoryRestore=drawerFromResults.before;categoryTrail.delete(contextKey())}
   category.close();return true
  }
- if(by("synopsis").open){by("synopsis").close();return true}
+ if(closeSynopsis())return true;
  if(by("update-dialog").open){by("update-dialog").close();return true}
  if(by("settings-dialog").open){by("settings-dialog").close();return true}
  if(panel.open){closeSources();return true}
  if(libraryRequest){cancelRoute();return true}
+ if(leaveSeriesActions())return true;
  if(document.body.classList.contains("theater")){leaveTheater();return true}
  if(restoreEpisodeSpot())return true;
  if(inVOD()&&current&&!by("library-layout").hidden){

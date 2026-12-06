@@ -1,6 +1,6 @@
 "use strict";
 // Cache only our own static app shell. Never capture subscription, API, or stream requests.
-const key="basel-flix-mobile-shell-1.4.28";
+const key="basel-flix-mobile-shell-1.4.29";
 const shell=["./","index.html","desktop-entry.js","mobile-install.js","provider.js","app.js","style.css",
  "manifest.webmanifest","basel-flix-icon.png","basel-flix-launcher.png","basel-flix-mobile-192.png","basel-flix-mobile-512.png",
  "fonts/cairo.woff2","fonts/almarai-regular.woff2","fonts/almarai-bold.woff2","intro-sound.wav"];

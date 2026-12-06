@@ -93,7 +93,7 @@ function releaseYear(x){
 function presentation(x,base,allowHttp){
  const back=Array.isArray(x.backdrop_path)?x.backdrop_path[0]:x.backdrop_path;
  return {poster:[x.cover,x.stream_icon,x.movie_image,x.cover_big].map(v=>artwork(v,base,allowHttp)).find(Boolean)||"",backdrop:artwork(back,base,allowHttp),
-  plot:tidy(x.plot||x.description||x.overview,750),year:releaseYear(x),
+  plot:tidy(x.plot||x.description||x.overview,24000),year:releaseYear(x),
   genre:tidy(x.genre,85),rating:tidy(x.rating_5based?"★ "+x.rating_5based+" / 5":x.rating&&x.rating!=="0"?"★ "+x.rating+" / 10":"",27),duration:tidy(x.duration,32),director:tidy(x.director,100),cast:tidy(x.cast||x.actors,420)};
 }
 async function details(config,item,signal){
@@ -151,5 +151,99 @@ async function episodes(config,series,signal){
  }
  return out.sort((a,b)=>a.season-b.season||a.episode-b.episode);
 }
-window.MawjaProvider={serverURL,streamURL,authenticate,live,library,episodes,details};
+// This lookup deals only with title, release year and type. No subscription fields are passed in.
+const publicIntroSeeds=[
+ {title:"جزيرة الضباب",year:"2026",kind:"series",plot:"تنطلق مجموعة من الباحثين في مهمة إلى جزيرة غامضة. ومع حلول الليل، تتحول محاولة فهم ما يجري فيها إلى صراع من أجل النجاة.",sourceName:"STARZPLAY",sourceURL:"https://starzplay.com/ar/movies/jazeerat-aldabab-fog-island/828384808243",sourceLang:"ar"},
+ {title:"مطبخ المدينة",year:"2026",kind:"series",plot:"يعمل طاه دمشقي ليعيل أبناءه الأربعة. وحين تختفي إحدى بناته، يختبر البحث عنها قدرة العائلة على التماسك أمام ما ينكشف لها.",sourceName:"MBC شاهد",sourceURL:"https://shahid.mbc.net/ar/series/مطبخ-المدينة/series-49923680521069",sourceLang:"ar"}
+];
+const publicTypeSeries=/(?:\b(?:television|tv|web) (?:series|serial|show)\b|مسلسل|سلسلة (?:تلفزيونية|درامية|رسوم متحركة)|برنامج تلفزيوني)/i;
+const publicTypeFilm=/(?:\b(?:films?|motion picture|movies?)\b|[أا]فلام|فيلم|فلم|فيلما)/i;
+const publicInvalidType=/(?:\b(?:video game|soundtrack|album|novel|disambiguation|comic book)\b|توضيح|لعبة فيديو|رواية|ألبوم)/i;
+function synopsisDigits(value){
+ return String(value||"").normalize("NFKC").replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c<="٩"?0x660:0x6f0)));
+}
+const synopsisYearPattern=/\b(?:18|19|20|21)\d{2}\b/;
+function publicLookupTitle(value){
+ const raw=synopsisDigits(value).trim();
+ if(!raw||raw.length>160||/:\/\/|www\.|[<>{}=@]|[\u0000-\u001f]/i.test(raw))return "";
+ return raw.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,"")
+  .replace(/^\[?(?:AR|ARA|EN|ENG|TR|TUR|FR|ES|KOR|ARABIC|ENGLISH)\]?\s*[:|]\s*/i,"")
+  .replace(/\s*\[?(?:\b(?:4K|UHD|FHD|HD|1080P|720P|WEB[- ]?DL|HEVC)\b)\]?\s*$/i,"")
+  .replace(/\s*\(\s*(?:18|19|20|21)\d{2}\s*\)\s*$/,"").replace(/\s+/g," ").trim();
+}
+function publicTitleKey(value){
+ return synopsisDigits(value).toLowerCase().replace(/[\u064b-\u065f\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي")
+  .replace(/[^\p{L}\p{N}]+/gu," ").trim();
+}
+function publicWikiPage(page,language,aliases,kind,year,redirects){
+ if(!Number.isInteger(page?.pageid)||page.ns!==0||Object.prototype.hasOwnProperty.call(page.pageprops||{},"disambiguation"))return null;
+ const title=String(page.title||""),description=String(page.description||"");
+ const extract=String(page.extract||"").trim();
+ if(extract.length<35)return null;
+ const qualifier=title.match(/\(([^()]*)\)$/)?.[1]||"";
+ const base=qualifier&&(publicTypeSeries.test(qualifier)||publicTypeFilm.test(qualifier)||synopsisYearPattern.test(qualifier))?title.slice(0,title.lastIndexOf("(")):title;
+ const titleHit=aliases.has(publicTitleKey(title))||aliases.has(publicTitleKey(base));
+ const redirected=redirects.some(r=>r.to===title&&aliases.has(publicTitleKey(r.from)));
+ if(!titleHit&&!redirected)return null;
+ if(publicInvalidType.test(qualifier)||publicInvalidType.test(description)&&!publicTypeFilm.test(description)&&!publicTypeSeries.test(description))return null;
+ const primary=(qualifier+" "+description).trim();
+ const intro=extract.split(/\n\s*\n/)[0].slice(0,250);
+ const typeOf=text=>{
+  const a=text.search(publicTypeSeries),b=text.search(publicTypeFilm);
+  return a>=0&&(b<0||a<=b)?"series":b>=0?"movie":"";
+ };
+ if((typeOf(primary)||typeOf(intro))!==kind)return null;
+ const declared=synopsisDigits(qualifier+" "+description).match(synopsisYearPattern)?.[0]
+  ||synopsisDigits(intro.slice(0,180)).match(synopsisYearPattern)?.[0]||"";
+ if(year&&declared!==year)return null;
+ const text=extract.length>520?extract.slice(0,520).replace(/\s+\S*$/,"").trim()+"…":extract;
+ return {id:page.pageid,matchYear:declared,plot:text,sourceName:language==="ar"?"ويكيبيديا العربية":"ويكيبيديا الإنجليزية",
+  sourceURL:"https://"+language+".wikipedia.org/?curid="+page.pageid,sourceLang:language,sourceLicense:true};
+}
+async function wikiIntro(language,params,signal){
+ const endpoint=new URL("https://"+language+".wikipedia.org/w/api.php");
+ for(const [k,v] of Object.entries({action:"query",format:"json",formatversion:"2",origin:"*",prop:"extracts|description|pageprops",exintro:"1",explaintext:"1",exlimit:"max",exchars:"520",...params}))endpoint.searchParams.set(k,v);
+ const c=new AbortController(),relay=()=>c.abort(),timer=setTimeout(relay,2200);
+ if(signal?.aborted)relay();else signal?.addEventListener("abort",relay,{once:true});
+ try{
+  const response=await fetch(endpoint.href,{signal:c.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"default"});
+  if(!response.ok||Number(response.headers.get("content-length"))>150000)return null;
+  const raw=await response.text();
+  if(raw.length>150000)return null;
+  const data=JSON.parse(raw);
+  return !data.error&&Array.isArray(data.query?.pages)?data.query:null;
+ }catch{return null}
+ finally{clearTimeout(timer);signal?.removeEventListener("abort",relay)}
+}
+async function lookupPublicSynopsis({title,alternate,year,kind},signal){
+ if(kind!=="movie"&&kind!=="series")return null;
+ const raw=synopsisDigits(title);
+ const tagged=raw.match(/[(\[]\s*((?:18|19|20|21)\d{2})\s*[)\]]/)?.[1]||"";
+ const release=synopsisDigits(year).match(synopsisYearPattern)?.[0]||tagged;
+ const titles=[...new Set([title,alternate].map(publicLookupTitle).filter(Boolean))].slice(0,2);
+ if(!titles.length||signal?.aborted)return null;
+ const keys=new Set(titles.map(publicTitleKey));
+ const direct=publicIntroSeeds.find(item=>kind===item.kind&&release===item.year&&keys.has(publicTitleKey(item.title)));
+ if(direct)return direct;
+ const arabic=titles.find(x=>/[\u0621-\u064a]/.test(x));
+ for(const language of ["ar","en"]){
+  if(signal?.aborted)break;
+  const preferred=(language==="ar"?arabic:titles.find(t=>/[a-z]/i.test(t)))||titles[0];
+  const wikiTitles=[...new Set([preferred,...titles])].join("|");
+  const exact=await wikiIntro(language,{titles:wikiTitles,redirects:"1"},signal);
+  if(signal?.aborted)break;
+  const match=page=>publicWikiPage(page,language,keys,kind,release,exact?.redirects||[]);
+  const directMatches=(exact?.pages||[]).map(match).filter(Boolean);
+  if(release&&directMatches.length===1)return directMatches[0];
+  const searched=await wikiIntro(language,{generator:"search",gsrnamespace:"0",gsrlimit:"8",gsrsearch:'intitle:"'+preferred.replace(/["|]/g,"")+'"'},signal);
+  if(signal?.aborted)break;
+  if(!searched&&!release)continue;
+  const matches=new Map([...directMatches,...(searched?.pages||[]).map(match).filter(Boolean)].map(x=>[x.id,x]));
+  if(matches.size===1)return [...matches.values()][0];
+  if(matches.size>1)return null;
+ }
+ return null;
+}
+
+window.MawjaProvider={serverURL,streamURL,authenticate,live,library,episodes,details,lookupPublicSynopsis};
 })();

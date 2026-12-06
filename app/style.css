@@ -195,6 +195,9 @@ button:focus,input:focus,select:focus{outline-color:#b3fbe3}
 .spot-actions{display:flex;gap:.45em;margin-top:.72em}
 .spot-actions button{font-size:.84em;padding:.48em .85em}
 .spot-actions #spot-star{color:#f7d692;background:#242838;border-color:#4a5263}
+.series-controls-hint{display:none}
+body.series-actions-layout:not(.mobile-flix):not(.desktop-flix) .series-controls-hint{display:block;margin:.65em 0 0;color:#bbccd5;font-size:.65em}
+body.series-actions-layout .spot-actions button:focus{outline:2px solid #ffc18c;outline-offset:2px}
 #settings-dialog,#update-dialog{background:linear-gradient(145deg,#1a2c37,#121925);border-color:#3f555f}
 .settings-actions{display:grid;grid-template-columns:1fr 1fr;gap:.65em}
 .settings-actions button{text-align:right;display:grid;grid-template-columns:1.8em 1fr;grid-template-rows:auto auto;gap:.1em .5em;padding:.75em;background:#1d2b38;border-color:#3a4c59;white-space:normal}
@@ -206,7 +209,12 @@ button:focus,input:focus,select:focus{outline-color:#b3fbe3}
 @media(max-height:600px){.spot-plot{-webkit-line-clamp:3}.spot-copy{padding:.8em}.spot-copy h2{font-size:1.65em}}
 .logo-slot{display:grid;place-items:center;position:relative;flex:0 0 2.6em;height:1.82em;border-radius:.29em;background:#101923}
 .channel-logo{width:100%;height:100%;object-fit:contain;position:absolute;inset:0;padding:.13em}
-#synopsis{background:linear-gradient(145deg,#1a2c37,#121925);border-color:#3f555f}
+#synopsis{background:linear-gradient(145deg,#1a2c37,#121925);border-color:#3f555f;overflow:hidden}
+#synopsis[open]{display:grid;grid-template-rows:auto minmax(0,1fr);max-height:85vh;width:min(89vw,900px)}
+#synopsis-body{overflow:auto;overscroll-behavior:contain;padding:.1em .2em .5em;scrollbar-gutter:stable}
+#synopsis-body:focus-visible,#synopsis-source a:focus-visible{outline:2px solid #90e5d5;outline-offset:-2px}
+#synopsis-source{font-size:.84em;color:#a2c7cb}
+#synopsis-source a{color:#9be7d8}
 #synopsis p{line-height:1.8;margin-top:.8em;white-space:pre-line;color:#dce6ed}
 #synopsis p:empty{display:none}
 .poster-layout .channels{grid-auto-rows:max-content;align-items:start}
