@@ -117,7 +117,7 @@ async function library(config,section,signal){
  for(const x of items){
   const id=idOf(movies?x?.stream_id:x?.series_id);
   if(!id||seen.has(id))continue;seen.add(id);
-  out.push({id,kind:movies?"movie":"series",addedAt:addedAt(x),ext:movies?extension(x.container_extension):"",name:String(x.name||x.title||"عنوان "+id).slice(0,130),group:names.get(String(x.category_id))||"بدون تصنيف",language:mediaLanguage(x),region:mediaRegion(x),...presentation(x,base,config.allowHttp)});
+  out.push({id,kind:movies?"movie":"series",addedAt:addedAt(x),ext:movies?extension(x.container_extension):"",name:String(x.name||x.title||"عنوان "+id).slice(0,130),group:names.get(String(x.category_id))||"بدون تصنيف",language:mediaLanguage(x),originalLanguage:tidy(x.original_language||x.originalLanguage||x.original_language_code,38),region:mediaRegion(x),...presentation(x,base,config.allowHttp)});
   if(out.length>=100000)break;
  }
  return out;
