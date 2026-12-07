@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.29";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.30";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -649,7 +649,7 @@ function zapChannel(delta){
 }
 function paintVideoFocus(){
  by("zap-hint").hidden=current?.kind!=="live"||!document.body.classList.contains("theater");
- by("video-surface").hidden=!current||video.hidden||document.body.classList.contains("theater");
+ by("wide").hidden=by("video-surface").hidden=!current||video.hidden||document.body.classList.contains("theater");
  by("mobile-exit-theater").hidden=!mobileMode||!document.body.classList.contains("theater");
 }
 function paintDesktopPiP(){
@@ -1720,7 +1720,8 @@ function leaveTheater(){
  const row=origin?[...channels.querySelectorAll("button[data-id]")].find(b=>b.dataset.id===origin):null;
  focus(row||(!by("video-surface").hidden?by("video-surface"):by("play")));
 }
-by("video-surface").onclick=()=>{if(!by("video-surface").hidden)theater(true)};
+function expandVideo(){if(!by("video-surface").hidden)theater(true)}
+by("video-surface").onclick=by("wide").onclick=expandVideo;
 if(desktopMode||mobileMode){
  let wasNativeFullscreen=false;
  document.addEventListener("fullscreenchange",()=>{
@@ -1953,6 +1954,8 @@ function move(direction){
   const back=returnCard?.isConnected?returnCard:channels.querySelector('[aria-current=true]')||channels.querySelector('button[data-id]');
   if(focus(back))return;
  }
+ if(active===by("video-surface")&&direction==="left"&&focus(by("wide")))return;
+ if(active===by("wide")&&direction==="right"&&focus(by("video-surface")))return;
 
  if(active.classList.contains("channel")&&(direction==="up"||direction==="down")){
   if(inGrid()){
@@ -2070,7 +2073,7 @@ document.addEventListener("keydown",e=>{
  showHUD();
  const activate=isRemoteOK(e)||e.key===" ";
  const surface=by("video-surface"),seek=by("seek"),control=document.activeElement;
- if(activate&&control===surface&&!surface.hidden){e.preventDefault();if(!e.repeat)surface.click();return}
+ if(activate&&(control===surface||control===by("wide"))&&!control.hidden){e.preventDefault();if(!e.repeat)control.click();return}
  // OK toggles playback on the timeline; the native range still handles left/right seeking.
  if(activate&&control===seek&&!by("seekbar").hidden){
   e.preventDefault();if(!e.repeat)by("play").click();return;
