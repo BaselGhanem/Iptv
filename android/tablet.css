@@ -1,0 +1,43 @@
+
+/* Android tablet adaptation. Keep portrait, split-view, and phone touch workflows independent. */
+body.tablet-flix{--u:16px;--mobile-nav:0px;--tablet-pad:clamp(14px,2.2vw,32px);padding:max(13px,env(safe-area-inset-top)) var(--tablet-pad) max(12px,env(safe-area-inset-bottom));gap:clamp(10px,1.5vw,22px);background:radial-gradient(ellipse at 94% -10%,#402234,transparent 60%),#110e18}
+body.tablet-flix .top{flex-wrap:wrap;gap:10px;min-height:55px}
+body.tablet-flix .top .brand strong{font-size:clamp(23px,3.2vw,38px)}
+body.tablet-flix .top #internet-clock{order:2;font-size:1rem}
+body.tablet-flix .top nav{position:static;order:3;flex:1 1 auto;max-width:480px;justify-content:space-evenly;box-shadow:none}
+body.tablet-flix .top nav button:not([hidden]){max-width:78px;min-height:44px;padding-inline:6px!important}
+body.tablet-flix .home-screen{width:min(100%,1260px);margin-inline:auto;align-content:center;gap:clamp(18px,4vw,48px);padding:16px 4px 28px}
+body.tablet-flix .home-copy h1{font-size:clamp(36px,6vw,72px)}
+body.tablet-flix .home-copy p{font-size:clamp(15px,1.8vw,20px)}
+body.tablet-flix .home-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(8px,1.6vw,20px)}
+body.tablet-flix .home-tile{min-height:clamp(130px,20vh,230px);padding:clamp(12px,2vw,24px);border-radius:clamp(14px,2vw,24px);grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto;align-content:center;justify-items:start;gap:7px;box-shadow:inset 0 1px #ffffff24,0 12px 28px #00000035}
+body.tablet-flix .home-tile svg{grid-area:1/1;width:clamp(39px,6vw,62px);height:clamp(39px,6vw,62px)}
+body.tablet-flix .home-tile strong{grid-area:2/1;font-size:clamp(17px,2.3vw,31px);white-space:normal}
+body.tablet-flix .home-tile span{grid-area:3/1;font-size:clamp(11px,1.45vw,16px)}
+body.tablet-flix .home-tile::after{display:none}
+body.tablet-flix:not(.theater) #library-layout{grid-template-rows:minmax(160px,35dvh) minmax(0,1fr);gap:12px}
+body.tablet-flix.live-shelf:not(.theater) #library-layout{grid-template-rows:minmax(160px,35dvh) auto minmax(0,1fr)}
+body.tablet-flix.poster-layout .channels{grid-template-columns:repeat(auto-fill,minmax(clamp(119px,19vw,172px),1fr));gap:11px}
+body.tablet-flix.poster-layout .channel{--poster-h:clamp(132px,23vh,245px)}
+body.tablet-flix .controls button{min-width:44px;min-height:44px}
+body.tablet-flix .channel:has(.ch-index){min-height:52px}
+body.tablet-flix .spot-copy h2{font-size:clamp(19px,2.5vw,32px)}
+body.tablet-flix .spot-plot{-webkit-line-clamp:3}
+body.tablet-flix .live-filter{min-height:43px;font-size:13px}
+body.tablet-flix #category-dialog[open]{inset:0 0 0 auto;margin:0;height:100%;max-height:none;width:min(76vw,400px);border-radius:24px 0 0 24px}
+body.tablet-flix #source-dialog[open]{width:min(90vw,820px)}
+body.tablet-flix #settings-dialog[open]{width:min(86vw,700px)}
+body.tablet-flix .settings-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.tablet-flix #resume-shelf #resume-items{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:12px}
+.mobile-flix .has-art .playback-error-actions button{min-width:0}
+@media(orientation:landscape) and (min-width:740px){
+ body.tablet-flix:not(.theater) #library-layout{grid-template-columns:minmax(240px,1fr) minmax(0,1.35fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"catalog player"}
+ body.tablet-flix.live-shelf:not(.theater) #library-layout{grid-template-rows:auto minmax(0,1fr);grid-template-areas:"groups player" "catalog player"}
+ body.tablet-flix #live-group-options{max-height:57px}
+ body.tablet-flix .sign-shell{grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr)}
+ body.tablet-flix .sign-art{display:flex}
+ body.tablet-flix .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:690px){
+ body.tablet-flix .top nav{order:3;max-width:none;flex:1 0 100%}
+}
