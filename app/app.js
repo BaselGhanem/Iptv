@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.30";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.31";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -608,8 +608,40 @@ function destroyDesktopStream(){
  const mode=desktopStream;desktopStream=null;
  if(mode)mode.hls.destroy();
 }
+const playbackError=by("playback-error"), playbackErrorArt=by("playback-error-art");
+let failedPlayback=null;
+function sizePlaybackError(){
+ if(playbackError.hidden||playbackErrorArt.hidden)return;
+ const width=Math.min(playbackError.clientWidth,playbackError.clientHeight*1672/941);
+ by("playback-error-frame").style.width=width+"px";
+ by("playback-error-frame").style.height=width*941/1672+"px";
+}
+window.addEventListener("resize",sizePlaybackError);
+if(typeof ResizeObserver==="function")new ResizeObserver(sizePlaybackError).observe(playbackError.parentElement);
+playbackErrorArt.addEventListener("load",()=>{
+ playbackErrorArt.hidden=false;playbackError.classList.add("has-art");sizePlaybackError();
+});
+function clearPlaybackError(){
+ failedPlayback=null;playbackError.hidden=true;playbackError.closest(".player").classList.remove("playback-error-visible");
+}
+function showPlaybackError(item){
+ if(!item||current!==item||by("library-layout").hidden||failedPlayback===item)return;
+ clearTimeout(statusTimer);
+ failedPlayback=item;video.hidden=true;paintPlayback();
+ showStage("تعذّر تشغيل الفيديو","");
+ playbackError.hidden=false;playbackError.closest(".player").classList.add("playback-error-visible");sizePlaybackError();
+ if(!playbackErrorArt.getAttribute("src")&&playbackErrorArt.dataset.src)playbackErrorArt.src=playbackErrorArt.dataset.src;
+ status("تعذّر تشغيل الفيديو");
+ if(!mobileMode&&(document.body.classList.contains("theater")||[by("play"),by("wide"),by("video-surface")].includes(document.activeElement)))focus(by("playback-retry"));
+}
+by("playback-retry").addEventListener("click",()=>{
+ const item=failedPlayback;
+ if(!item||item!==current)return;
+ focus(by("play"));selectChannel(item);
+});
+by("playback-home").addEventListener("click",()=>{stop();status("");goHome()});
 function playMedia(item){
- video.play().catch(()=>{if(current===item)status("تعذّر بدء البث. جرّب تشغيله مجددًا أو تأكد من دعم صيغة البث.")});
+ video.play().catch(error=>{if(error?.name!=="AbortError")showPlaybackError(item)});
 }
 function mountMedia(url,item){
  destroyDesktopStream();
@@ -620,14 +652,13 @@ function mountMedia(url,item){
   hls.on(Hls.Events.MANIFEST_PARSED,()=>{if(desktopStream?.hls===hls&&current===item)playMedia(item)});
   hls.on(Hls.Events.ERROR,(_,data)=>{
    if(!data.fatal||desktopStream?.hls!==hls||current!==item)return;
-   clearTimeout(statusTimer);destroyDesktopStream();video.hidden=true;paintPlayback();
-   showStage("تعذّر تشغيل القناة","تأكد إن المزوّد يسمح بتشغيل البث من المتصفح.");
-   status("ما قدرنا نفتح البث من مزوّدك على اللابتوب.");
+   destroyDesktopStream();showPlaybackError(item);
   });
   hls.attachMedia(video);hls.loadSource(url);
  }else{video.src=url;playMedia(item)}
 }
 function stop(){
+ if(failedPlayback)showStage("قنواتك في مكان واحد","");clearPlaybackError();
  clearTimeout(routeVideoTimer);
  saveProgress(true,video.ended);hasPlayed=false;resumeSeek=null;
  clearTimeout(statusTimer);video.pause();destroyDesktopStream();video.hidden=true;video.removeAttribute("src");video.load();current=null;
@@ -683,7 +714,8 @@ function paintPlayback(){
 }
 function togglePlay(){
  if(!current)return;
- if(video.paused){video.hidden=false;video.play().catch(()=>status("تعذّر تشغيل البث. جرّب رابطًا مدعومًا من مزوّدك."))}
+ if(failedPlayback===current){selectChannel(current);return}
+ if(video.paused){video.hidden=false;playMedia(current)}
  else video.pause();
 }
 function selectChannel(item,restart=false){
@@ -706,14 +738,14 @@ function selectChannel(item,restart=false){
  resumeSeek=!restart&&watchable(item)&&checkpoint?.item?.id===item.id&&!checkpoint.finished&&checkpoint.position>0
   ?{id:itemKey(item),position:checkpoint.position}:null;
  clearTimeout(statusTimer);
- current=item;paintSpot(highlighted);if(item.kind==="live")lastLive=itemKey(item);video.hidden=false;by("stage").hidden=true;status("جارٍ الاتصال بالبث…");
+ clearPlaybackError();current=item;paintSpot(highlighted);if(item.kind==="live")lastLive=itemKey(item);video.hidden=false;by("stage").hidden=true;status("جارٍ الاتصال بالبث…");
  mountMedia(url,item);paintPlayback();paintSeek();save();
  statusTimer=setTimeout(()=>{if(current===item&&video.readyState<2)status("البث أخذ وقتًا. شيّك اتصال المزوّد أو جرّب قناة ثانية.")},12000);
 }
 for(const event of ["playing","pause","ended","waiting","error","durationchange"]){
  video.addEventListener(event,()=>{
   paintPlayback();paintSeek();
-  if(event==="playing"){hasPlayed=true;applyResume();clearTimeout(statusTimer);by("stage").hidden=true;status("");if(mobileMode)syncMobileRotation()}
+  if(event==="playing"){clearPlaybackError();hasPlayed=true;applyResume();clearTimeout(statusTimer);by("stage").hidden=true;status("");if(mobileMode)syncMobileRotation()}
   if(event==="pause")saveProgress(true,video.ended);
   if(event==="ended"&&video.ended){
    saveProgress(true,true);
@@ -723,7 +755,7 @@ for(const event of ["playing","pause","ended","waiting","error","durationchange"
    }
   }
   if(event==="waiting"&&current)status("جارٍ تحميل البث…");
-  if(event==="error"&&current){clearTimeout(statusTimer);video.hidden=true;paintVideoFocus();showStage("تعذّر تشغيل الفيديو","قائمة القنوات موجودة. جرّب قناة ثانية أو شيّك صيغة البث.");status("المشغّل لم يتمكّن من فتح مصدر الفيديو.")}
+  if(event==="error"&&current)showPlaybackError(current);
  });
 }
 function stamp(seconds){const n=Math.max(0,Math.floor(seconds));return Math.floor(n/60)+":"+String(n%60).padStart(2,"0")}
@@ -1608,6 +1640,7 @@ function commitLibrary(target,series,items){
  const changed=target!==section||target==="episodes";
  closeResumePage(false);
  if(changed){
+  if(failedPlayback)showStage("قنواتك في مكان واحد","");clearPlaybackError();
   playTheaterOrigin=null;episodeReturn=null;
   saveProgress(true,video.ended);hasPlayed=false;resumeSeek=null;current=null;
   clearTimeout(statusTimer);video.pause();video.hidden=true;by("stage").hidden=false;

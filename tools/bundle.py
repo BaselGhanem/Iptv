@@ -23,6 +23,8 @@ for font in ("cairo", "almarai-regular", "almarai-bold"):
     styles = styles.replace(f"fonts/{font}.woff2", "data:font/woff2;base64," + embedded)
 markup = markup.replace('src="icon.png"', 'src="data:image/png;base64,' + base64.b64encode((source / "icon.png").read_bytes()).decode() + '"')
 markup = markup.replace('data-sound="intro-sound.wav"', 'data-sound="wav64:' + base64.b64encode((source / "intro-sound.wav").read_bytes()).decode() + '"')
+error_art = base64.b64encode((source / "playback-error.jpg").read_bytes()).decode()
+markup = markup.replace('data-src="playback-error.jpg"', f'data-src="data:image/jpeg;base64,{error_art}"')
 code = "\n".join((source / name).read_text() for name in ("provider.js", "app.js"))
 appinfo = json.loads((source / "appinfo.json").read_text())
 version = appinfo["version"]

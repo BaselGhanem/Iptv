@@ -589,3 +589,22 @@ body.mobile-flix .resume-art{height:clamp(115px,26dvh,201px)}
 body.mobile-flix.theater .top nav{display:none}
 body.mobile-flix.theater .player .transport{bottom:max(7px,env(safe-area-inset-bottom,0px));left:max(6px,env(safe-area-inset-left,0px));right:max(6px,env(safe-area-inset-right,0px));padding:5px 9px}
 @media(max-height:470px) and (orientation:landscape){body.mobile-flix:not(.theater) #library-layout{grid-template-rows:minmax(95px,25dvh) minmax(0,1fr)}}
+
+/* Playback-only illustration; never covers the transport. */
+.playback-error{position:absolute;inset:0;z-index:1;display:grid;place-items:center}
+.playback-error-frame{position:relative;max-width:100%;max-height:100%}
+.playback-error:not(.has-art){align-items:end;padding:.45em}
+.playback-error-actions{display:flex;justify-content:center;gap:.45em}
+.playback-error-actions button{font:inherit;font-size:.68em;min-height:30px;color:#fff;background:#25283a;border:1px solid #78909f;border-radius:10px;padding:.2em .6em}
+.playback-error.has-art{background:#10111b}
+#playback-error-art{display:block;width:100%;height:100%;object-fit:contain;animation:playback-error-in .55s ease-out both}
+.has-art .playback-error-actions{display:contents}
+.has-art .playback-error-actions button{position:absolute;top:58.5%;height:8.5%;width:16%;min-width:40px;min-height:24px;transform:translate(-50%,-1px);padding:0;color:transparent;background:transparent;border-color:transparent;box-shadow:none}
+.has-art #playback-retry{left:63.5%}
+.has-art #playback-home{left:81%}
+.has-art .playback-error-actions button:hover,.has-art .playback-error-actions button:focus-visible{outline:2px solid #62edff;outline-offset:1px;box-shadow:0 0 12px #14dfff99}
+.playback-error.has-art:not([hidden]) #playback-retry{animation:playback-retry-glow 1.8s ease-out .45s 1}
+@keyframes playback-error-in{from{opacity:0;transform:scale(.986)}to{opacity:1;transform:scale(1)}}
+@keyframes playback-retry-glow{50%{box-shadow:0 0 18px 3px #14dfff85}}
+@media(prefers-reduced-motion:reduce){#playback-error-art,.playback-error.has-art:not([hidden]) #playback-retry{animation:none}}
+.player.playback-error-visible .status{color:transparent}
