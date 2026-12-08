@@ -66,7 +66,7 @@ public final class MainActivity extends Activity {
           if(req.isForMainFrame()) return Relay.err(403);
           return Relay.relay(path.substring(PREFIX.length()),req.getRequestHeaders());
         }
-        if(!path.matches("/(?:index\\.html|(?:android|provider|app|hls|updater)\\.js|style\\.css|icon\\.png|intro-sound\\.wav|fonts/[a-zA-Z0-9-]+\\.woff2)")) return Relay.err(404);
+        if(!path.matches("/(?:index\\.html|(?:android|provider|app|hls|mpegts|updater|tablet-keyboard)\\.js|style\\.css|icon\\.png|intro-sound\\.wav|fonts/[a-zA-Z0-9-]+\\.woff2)")) return Relay.err(404);
         try {
           String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":
             path.endsWith(".css")?"text/css":path.endsWith(".png")?"image/png":path.endsWith(".wav")?"audio/wav":"font/woff2";

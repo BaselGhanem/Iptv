@@ -13,6 +13,7 @@
    required=m.versionCode;
    release.textContent="الإصدار "+m.version+" جاهز للتثبيت.";
    if(!gate.open){
+     window.BaselTabletKeyboardClose?.();
      if(settings.open)settings.close();
      window.BaselAndroidPause?.();
      gate.showModal();
