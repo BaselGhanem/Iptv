@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.31";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.35";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -1050,6 +1050,7 @@ function orderTarget(active){
 function orderId(item){return item.dataset.id??item.dataset.group??item.dataset.orderId}
 function startListMove(entry){
  if(!entry.button.isConnected||document.activeElement!==entry.button||entry.parent.children.length<2)return;
+ if(entry.scope==="filters:live"&&entry.item.dataset.group==="")return;
  const hint=document.createElement("div");
  hint.className="order-hint";hint.setAttribute("role","status");hint.textContent="حرّك بالأسهم · OK حفظ · Back إلغاء";
  (entry.item.closest("dialog")||document.body).append(hint);
@@ -1072,8 +1073,10 @@ function moveListEntry(dir){
  pos=Math.min(pos,entries.length-1);
  if(pos<0||pos===i)return;
  let target=entries[pos];
+ // All is a fixed action, but user order can cross the automatic language priority.
+ if(drag.scope==="filters:live"&&target.dataset.group==="")return;
  const grouping=parent===channels&&section!=="episodes"?e=>arabicItem(renderedItems.get(e.dataset.id)):
-  parent===by("live-group-options")||(parent===categoryList&&section!=="episodes")?e=>e.dataset.group===""?2:Number(arabicGroup(e.dataset.group)):null;
+  parent===categoryList&&section!=="episodes"&&drag.scope!=="filters:live"?e=>e.dataset.group===""?2:Number(arabicGroup(e.dataset.group)):null;
  if(grouping){
   const rank=grouping(item);
   if(grouping(target)!==rank){
@@ -1085,6 +1088,7 @@ function moveListEntry(dir){
  }
  parent.insertBefore(item,pos>i?target.nextElementSibling:target);
  focus(button);
+ if(drag.scope==="filters:live")button.scrollIntoView({block:"nearest",inline:"nearest"});
 }
 function finishListMove(saveMove){
  const drag=orderDrag;if(!drag)return false;
@@ -1258,6 +1262,7 @@ function arabicFirst(items,test){
 }
 function priorityGroups(options,scope){
  const all=options.filter(x=>!x[0]),groups=options.filter(x=>x[0]);
+ if(scope==="filters:live")return all.concat(applyListOrder(arabicFirst(groups,x=>arabicGroup(x[0])),scope,x=>x[0]));
  return all.concat(arabicFirst(applyListOrder(groups,scope,x=>x[0]),x=>arabicGroup(x[0])));
 }
 function matchesKeyword(item,keyword,marked){
