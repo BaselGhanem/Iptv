@@ -609,5 +609,5 @@ body.mobile-flix.theater .player .transport{bottom:max(7px,env(safe-area-inset-b
 @media(prefers-reduced-motion:reduce){#playback-error-art,.playback-error.has-art:not([hidden]) #playback-retry{animation:none}}
 .player.playback-error-visible .status{color:transparent}
 
-/* This settings action only belongs to the mobile layout. */
-body:not(.mobile-flix) #settings-export-titles,#settings-export-titles[hidden],#catalog-export-status:empty{display:none}
+/* This settings action belongs to the mobile and desktop layouts. */
+body:not(.mobile-flix):not(.desktop-flix) #settings-export-titles,#settings-export-titles[hidden],#catalog-export-status:empty{display:none}

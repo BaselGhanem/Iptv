@@ -2221,8 +2221,8 @@ setInterval(refreshUpdateBadge,600000);
 window.addEventListener("online",refreshUpdateBadge);
 by("version").textContent=version;
 by("settings").onclick=()=>{if(!settingsPanel.open)settingsPanel.showModal();showSubscription();if(!manualRefresh)by("settings-catalogs").disabled=false;focus(by("settings-account"))};
-// Mobile export: use the same account-scoped catalogs as the library, without opening players.
-function mobileCatalogText(movies,series){
+// Catalog export: use the same account-scoped catalogs as the library, without opening players.
+function catalogTitlesText(movies,series){
  const order=new Intl.Collator("ar",{numeric:true,sensitivity:"base"});
  const tidy=value=>String(value??"").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").trim();
  const section=(heading,items)=>{
@@ -2239,9 +2239,9 @@ function mobileCatalogText(movies,series){
  };
  return "\ufeffBasel Flix | قائمة الأفلام والمسلسلات\r\n\r\n"+section("الأفلام",movies)+"\r\n\r\n"+section("المسلسلات",series)+"\r\n";
 }
-async function downloadMobileCatalog(){
+async function downloadCatalogTitles(){
  const control=by("settings-export-titles"),note=by("catalog-export-status"),owner=config;
- if(!mobileMode||control.disabled)return;
+ if(!(mobileMode||desktopMode)||control.disabled)return;
  if(!owner){note.textContent="أضف اشتراكك أولاً.";return}
  control.disabled=true;note.textContent="جارٍ تجهيز القائمة…";
  const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),25000);
@@ -2263,7 +2263,7 @@ async function downloadMobileCatalog(){
   if(!lists.some(items=>items.some(item=>String(item?.name??"").trim()))){
    note.textContent="ما في أفلام أو مسلسلات للتنزيل.";return;
   }
-  const url=URL.createObjectURL(new Blob([mobileCatalogText(...lists)],{type:"text/plain;charset=utf-8"}));
+  const url=URL.createObjectURL(new Blob([catalogTitlesText(...lists)],{type:"text/plain;charset=utf-8"}));
   const anchor=document.createElement("a");
   anchor.href=url;anchor.download="Basel-Flix-Titles.txt";anchor.hidden=true;
   document.body.appendChild(anchor);
@@ -2273,9 +2273,9 @@ async function downloadMobileCatalog(){
  finally{clearTimeout(timer);control.disabled=false}
 }
 by("settings-catalogs").onclick=refreshCatalogs;
-if(mobileMode){
+if(mobileMode||desktopMode){
  const control=by("settings-export-titles");
- if(control){control.hidden=false;control.onclick=downloadMobileCatalog}
+ if(control){control.hidden=false;control.onclick=downloadCatalogTitles}
 }
 by("settings-close").onclick=()=>settingsPanel.close();
 settingsPanel.addEventListener("close",()=>{if(!panel.open&&!updatePanel.open)focus(by("settings"))});
