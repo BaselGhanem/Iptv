@@ -11,8 +11,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="basel-flix-mobile-192.png">
 <meta name="theme-color" content="#15131e">
-<link rel="stylesheet" href="style.css">
-<script defer src="provider.js"></script><script defer src="app.js"></script><script defer src="mobile-install.js"></script>
+<link rel="stylesheet" href="style.css?v=mobile-titles-1">
+<script defer src="provider.js"></script><script defer src="app.js?v=mobile-titles-1"></script><script defer src="mobile-install.js"></script>
 </head>
 <body>
  <div class="flix-intro" id="flix-intro" aria-hidden="true">
@@ -144,11 +144,12 @@
 </dialog>
 <dialog id="settings-dialog" aria-labelledby="settings-title">
  <div class="modal-head"><div><p class="eyebrow">Basel Flix · IPTV</p><h2 id="settings-title">الإعدادات</h2></div><button id="settings-close" type="button">إغلاق</button></div>
- <div class="settings-actions"><button id="settings-account" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v12H4zM4 10h16M7 14h4"/></svg><strong>الاشتراك</strong><small>بيانات الدخول والمزوّد</small></button><button id="settings-refresh" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6v5h-5m4.4-.5a7.5 7.5 0 1 0 .3 3.7"/></svg><strong>تحديث التطبيق</strong><small>تحقّق من النسخة الجديدة</small></button><button id="settings-catalogs" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 11h12M4 16h7m7-4v7m-3-3 3 3 3-3"/></svg><strong>تحديث القوائم</strong><small>جلب آخر المحتوى من المزوّد</small></button></div><aside id="subscription-duration" class="subscription-duration" hidden aria-label="مدة الاشتراك">
+ <div class="settings-actions"><button id="settings-account" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16v12H4zM4 10h16M7 14h4"/></svg><strong>الاشتراك</strong><small>بيانات الدخول والمزوّد</small></button><button id="settings-refresh" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 6v5h-5m4.4-.5a7.5 7.5 0 1 0 .3 3.7"/></svg><strong>تحديث التطبيق</strong><small>تحقّق من النسخة الجديدة</small></button><button id="settings-catalogs" type="button"><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M4 11h12M4 16h7m7-4v7m-3-3 3 3 3-3"/></svg><strong>تحديث القوائم</strong><small>جلب آخر المحتوى من المزوّد</small></button><button id="settings-export-titles" type="button" hidden><svg class="settings-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3v12m-4-4 4 4 4-4M4 15v5h16v-5"/></svg><strong>تنزيل أسماء الأفلام والمسلسلات</strong><small>ملف نصي مرتب حسب التصنيف</small></button></div><aside id="subscription-duration" class="subscription-duration" hidden aria-label="مدة الاشتراك">
  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
  <div><small>مدة الاشتراك</small><strong id="subscription-remaining" role="status"></strong><span id="subscription-expiry"></span></div>
 </aside>
 <p id="catalog-refresh-status" role="status"></p>
+ <p id="catalog-export-status" role="status"></p>
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>

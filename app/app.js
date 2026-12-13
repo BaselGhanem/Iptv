@@ -2221,7 +2221,62 @@ setInterval(refreshUpdateBadge,600000);
 window.addEventListener("online",refreshUpdateBadge);
 by("version").textContent=version;
 by("settings").onclick=()=>{if(!settingsPanel.open)settingsPanel.showModal();showSubscription();if(!manualRefresh)by("settings-catalogs").disabled=false;focus(by("settings-account"))};
+// Mobile export: use the same account-scoped catalogs as the library, without opening players.
+function mobileCatalogText(movies,series){
+ const order=new Intl.Collator("ar",{numeric:true,sensitivity:"base"});
+ const tidy=value=>String(value??"").replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").trim();
+ const section=(heading,items)=>{
+  const buckets=new Map();
+  for(const item of items){
+   const title=tidy(item?.name), group=tidy(item?.group)||"بدون تصنيف";
+   if(!title)continue;
+   if(!buckets.has(group))buckets.set(group,new Set());
+   buckets.get(group).add(title);
+  }
+  const groups=[...buckets.keys()].sort(order.compare).map(group=>
+   "["+group+"]\r\n"+[...buckets.get(group)].sort(order.compare).map(title=>"- "+title).join("\r\n"));
+  return heading+"\r\n"+(groups.length?groups.join("\r\n\r\n"):"لا توجد عناوين");
+ };
+ return "\ufeffBasel Flix | قائمة الأفلام والمسلسلات\r\n\r\n"+section("الأفلام",movies)+"\r\n\r\n"+section("المسلسلات",series)+"\r\n";
+}
+async function downloadMobileCatalog(){
+ const control=by("settings-export-titles"),note=by("catalog-export-status"),owner=config;
+ if(!mobileMode||control.disabled)return;
+ if(!owner){note.textContent="أضف اشتراكك أولاً.";return}
+ control.disabled=true;note.textContent="جارٍ تجهيز القائمة…";
+ const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),25000);
+ try{
+  const lists=await Promise.all(["movies","series"].map(async key=>{
+   const cached=catalogues[key]??await readCatalog(owner,key);
+   if(Array.isArray(cached))return cached;
+   if(config!==owner||ac.signal.aborted)throw Error();
+   await ensureSession();
+   if(config!==owner||ac.signal.aborted)throw Error();
+   const items=await loadCatalog(owner,key,null,ac.signal);
+   if(config!==owner||ac.signal.aborted)throw Error();
+   catalogues[key]=items;
+   void writeCatalog(owner,key,items);
+   return items;
+  }));
+  if(config!==owner){note.textContent="تغيّر الاشتراك. جرّب مرة ثانية.";return}
+  if(ac.signal.aborted)throw Error();
+  if(!lists.some(items=>items.some(item=>String(item?.name??"").trim()))){
+   note.textContent="ما في أفلام أو مسلسلات للتنزيل.";return;
+  }
+  const url=URL.createObjectURL(new Blob([mobileCatalogText(...lists)],{type:"text/plain;charset=utf-8"}));
+  const anchor=document.createElement("a");
+  anchor.href=url;anchor.download="Basel-Flix-Titles.txt";anchor.hidden=true;
+  document.body.appendChild(anchor);
+  try{anchor.click()}finally{anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+  note.textContent="القائمة جاهزة. شوف التنزيلات على جهازك.";
+ }catch{note.textContent=config===owner?"تعذّر تجهيز القائمة. تأكّد من الاتصال وجرّب مرة ثانية.":"تغيّر الاشتراك. جرّب مرة ثانية."}
+ finally{clearTimeout(timer);control.disabled=false}
+}
 by("settings-catalogs").onclick=refreshCatalogs;
+if(mobileMode){
+ const control=by("settings-export-titles");
+ if(control){control.hidden=false;control.onclick=downloadMobileCatalog}
+}
 by("settings-close").onclick=()=>settingsPanel.close();
 settingsPanel.addEventListener("close",()=>{if(!panel.open&&!updatePanel.open)focus(by("settings"))});
 by("settings-account").onclick=()=>{settingsFrom="settings-account";settingsPanel.close();openSources()};
