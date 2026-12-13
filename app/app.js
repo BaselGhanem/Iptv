@@ -7,6 +7,7 @@ const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
 const number=new Intl.NumberFormat("ar-JO",{useGrouping:false});
 const localFile=location.protocol==="file:",desktopMode=localFile&&document.documentElement.dataset.edition==="desktop",packaged=localFile&&!desktopMode;
+let desktopDownload=null;
 document.body.classList.toggle("tv-package",packaged);
 document.body.classList.toggle("desktop-flix",desktopMode);
 const mobileMode=!localFile&&/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent)&&!/web[o0]s|netcast|smart[- ]?tv|tizen|hbbtv/i.test(navigator.userAgent);
@@ -492,6 +493,74 @@ function spotInfo(item){
  for(const k of Object.keys(detail||{}))if(detail[k])info[k]=detail[k];
  return info;
 }
+function downloadableVideo(item){
+ return watchable(item)&&["mp4","m4v","mov","mkv","webm"].includes(item.ext);
+}
+function downloadName(item,series){
+ const raw=item.kind==="episode"?[series?.name,"S"+(item.season||1)+"E"+(item.episode||1),item.name].filter(Boolean).join(" - "):item.name;
+ return (String(raw||"Basel Flix").replace(/[\\/:*?"<>|\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g," ").replace(/[. ]+$/g,"").trim().slice(0,140).replace(/[. ]+$/g,"")||"Basel Flix")+"."+item.ext;
+}
+function videoFileSignature(bytes,ext){
+ if(ext==="mkv"||ext==="webm")return bytes[0]===26&&bytes[1]===69&&bytes[2]===223&&bytes[3]===163;
+ return bytes[4]===102&&bytes[5]===116&&bytes[6]===121&&bytes[7]===112;
+}
+function paintDownload(id,item){
+ const b=by(id);if(!b)return;
+ b.hidden=!desktopMode||(!desktopDownload&&!downloadableVideo(item));
+ b.textContent=desktopDownload?"إلغاء التنزيل":item?.kind==="episode"?"تنزيل الحلقة":"تنزيل الفيلم";
+}
+function desktopDownloadStatus(message){
+ for(const id of ["spot-download-status","video-download-status"]){const el=by(id);if(el)el.textContent=message}
+}
+async function downloadDesktopVideo(item){
+ if(!desktopMode)return;
+ if(desktopDownload){desktopDownload.abort();return}
+ if(!config||!downloadableVideo(item))return;
+ if(typeof window.showSaveFilePicker!=="function"){desktopDownloadStatus("افتح Basel Flix بمتصفح Chrome أو Edge لتنزيل الفيديو.");return}
+ const owner=config,ac=new AbortController();
+ let reader=null,writer=null,timer=0;
+ desktopDownload=ac;paintDownload("spot-download",highlighted);paintDownload("video-download",current);
+ try{
+  const name=downloadName(item,seriesItem);
+  const handle=await window.showSaveFilePicker({suggestedName:name});
+  if(ac.signal.aborted||config!==owner)throw new DOMException("Cancelled","AbortError");
+  const address=api.streamURL(base,owner.user,owner.pass,item.id,item.ext,item.kind);
+  desktopDownloadStatus("جارٍ الاتصال بالمزوّد…");
+  timer=setTimeout(()=>ac.abort(),20000);
+  const response=await fetch(address,{signal:ac.signal,credentials:"omit",referrerPolicy:"no-referrer",redirect:"error",cache:"no-store"});
+  if(response.status!==200||!response.body)throw Error("provider");
+  const type=(response.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
+  if(type&&!type.startsWith("video/")&&!["application/octet-stream","binary/octet-stream","application/mp4","application/force-download","application/x-download","application/download"].includes(type))throw Error("provider");
+  reader=response.body.getReader();
+  const header=new Uint8Array(8),pending=[];let filled=0;
+  while(filled<header.length){
+   const chunk=await reader.read();if(chunk.done)throw Error("provider");
+   pending.push(chunk.value);const slice=chunk.value.subarray(0,header.length-filled);header.set(slice,filled);filled+=slice.length;
+  }
+  if(!videoFileSignature(header,item.ext))throw Error("provider");
+  clearTimeout(timer);
+  writer=await handle.createWritable();
+  let saved=0,last=0;
+  desktopDownloadStatus("جارٍ تنزيل الفيديو…");
+  const write=async chunk=>{
+   if(ac.signal.aborted||config!==owner)throw new DOMException("Cancelled","AbortError");
+   await writer.write(chunk);saved+=chunk.byteLength;
+   if(Date.now()-last>700){last=Date.now();desktopDownloadStatus("جارٍ التنزيل: "+Math.floor(saved/1048576)+" MB")}
+  };
+  for(const chunk of pending)await write(chunk);
+  while(true){const chunk=await reader.read();if(chunk.done)break;await write(chunk.value)}
+  if(ac.signal.aborted||config!==owner)throw new DOMException("Cancelled","AbortError");
+  await writer.close();writer=null;
+  desktopDownloadStatus("تم تنزيل الفيديو.");
+ }catch(error){
+  if(writer)await writer.abort().catch(()=>{});
+  desktopDownloadStatus(error?.name==="AbortError"?"توقف التنزيل.":"ما قدرنا ننزّل الملف من المزوّد. التشغيل يبقى متاح.");
+ }finally{
+  clearTimeout(timer);if(reader)void reader.cancel().catch(()=>{});
+  ac.abort();desktopDownload=null;paintDownload("spot-download",highlighted);paintDownload("video-download",current);
+ }
+}
+
 function paintSpot(item,loading=false){
  const slot=by("spotlight"),active=inVOD()&&!current;
  slot.hidden=!active;document.body.classList.toggle("show-spot",active);
@@ -502,6 +571,7 @@ function paintSpot(item,loading=false){
  const meta=[info.year,naturalGenre(info.genre)||(item?.group?groupName(item.group):""),info.rating,info.duration].filter(x=>x&&x!=="بدون تصنيف").join("  ·  ");
  by("spot-meta").textContent=meta;by("spot-meta").hidden=!meta;
  by("spot-plot").textContent=info.plot||(item?(loading?"جاري جلب النبذة…":(item.kind==="movie"||item.kind==="series"?"افتح التفاصيل لعرض النبذة أو البحث عنها.":"ما في نبذة للحلقة.")):"اختار عنوان من المكتبة لمعاينته.");
+ paintDownload("spot-download",item);
  by("spot-actions").hidden=!item;by("spot-more").hidden=!(info.plot||info.cast||info.director||item?.kind==="movie"||item?.kind==="series");
  setCover(by("spot-img"),info.backdrop||spotInfo(seriesItem).backdrop||seriesItem?.poster||info.poster||"");
  if(item){
@@ -693,6 +763,7 @@ function paintDesktopPiP(){
  button.title=label;button.setAttribute("aria-label",label);button.setAttribute("aria-pressed",String(active));
 }
 function paintPlayback(){
+ paintDownload("video-download",current);
  paintVideoFocus();paintDesktopPiP();
  const running=!!current&&!video.paused&&!video.ended;
  by("play").disabled=!current;
@@ -1860,6 +1931,8 @@ by("synopsis").addEventListener("keydown",e=>{
  if(down&&body.scrollTop+body.clientHeight>=body.scrollHeight-2&&!by("synopsis-source").hidden){focus(by("synopsis-source-link"));return}
  body.scrollTop+=down?Math.max(36,body.clientHeight/4):-Math.max(36,body.clientHeight/4);
 });
+if(by("spot-download"))by("spot-download").onclick=()=>void downloadDesktopVideo(highlighted);
+if(by("video-download"))by("video-download").onclick=()=>void downloadDesktopVideo(current);
 by("spot-open").onclick=()=>{const item=highlighted;openItem(item);if(item?.kind!=="series"&&current===item&&!document.body.classList.contains("theater"))focus(by("play"))};
 by("spot-star").onclick=()=>{
  if(!highlighted)return;

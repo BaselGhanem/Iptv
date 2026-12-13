@@ -59,7 +59,8 @@
  <section id="spotlight" class="spotlight" hidden aria-labelledby="spot-title">
   <div id="spot-art" class="spot-art" aria-hidden="true"><img id="spot-img" alt="" hidden></div>
   <div class="spot-copy"><p id="spot-label" class="eyebrow"></p><h2 id="spot-title"></h2><p id="spot-meta" class="spot-meta" hidden></p><p id="spot-plot" class="spot-plot"></p>
-   <div id="spot-actions" class="spot-actions"><button id="spot-open" class="bright" type="button"></button><button id="spot-more" type="button" hidden>التفاصيل</button><button id="spot-star" type="button" aria-label="إضافة للمفضلة" aria-pressed="false">☆</button></div>
+   <div id="spot-actions" class="spot-actions"><button id="spot-open" class="bright" type="button"></button><button id="spot-download" type="button" hidden>تنزيل الفيلم</button><button id="spot-more" type="button" hidden>التفاصيل</button><button id="spot-star" type="button" aria-label="إضافة للمفضلة" aria-pressed="false">☆</button></div>
+   <p id="spot-download-status" class="file-download-status" role="status"></p>
    <p class="series-controls-hint">OK للخيارات · ضغطة مطوّلة للترتيب</p>
   </div>
  </section>
@@ -84,6 +85,7 @@
    <div id="seekbar" class="seekbar" hidden><span id="played" dir="ltr">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع الفيديو. اضغط موافق للتشغيل أو الإيقاف المؤقت"><span id="length" dir="ltr">–:––</span></div>
    <div class="controls">
     <button id="play" aria-label="تشغيل" disabled>▶</button>
+    <button id="video-download" type="button" hidden>تنزيل الفيلم</button>
     <button id="desktop-pip" type="button" aria-label="صورة داخل صورة" aria-pressed="false" title="صورة داخل صورة" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 12h6v4h-6z"/></svg></button>
     <button id="episode-prev" type="button" aria-label="الحلقة السابقة" title="الحلقة السابقة" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12M6 6l10 6-10 6z"/></svg><span>السابقة</span></button>
     <button id="episode-next" type="button" aria-label="الحلقة التالية" title="الحلقة التالية" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12m12-12-10 6 10 6z"/></svg><span>التالية</span></button>
@@ -91,6 +93,7 @@
     <button id="star" aria-label="إضافة للمفضلة" aria-pressed="false" disabled>☆</button>
    </div>
   </div>
+  <p id="video-download-status" class="file-download-status" role="status"></p>
   <p id="status" class="status" role="status"></p>
  </section>
 </main>

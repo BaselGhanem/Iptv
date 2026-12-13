@@ -611,3 +611,6 @@ body.mobile-flix.theater .player .transport{bottom:max(7px,env(safe-area-inset-b
 
 /* This settings action belongs to the mobile and desktop layouts. */
 body:not(.mobile-flix):not(.desktop-flix) #settings-export-titles,#settings-export-titles[hidden],#catalog-export-status:empty{display:none}
+
+#spot-download[hidden],#video-download[hidden],.file-download-status:empty,body:not(.desktop-flix) .file-download-status{display:none}
+.desktop-flix .file-download-status{margin:.35em 0;color:#dae6f3;font-size:.82em}
