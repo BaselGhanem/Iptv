@@ -1,0 +1,6 @@
+# Basel Flix 1.4.38 — Classic and optional design
+- Classic remains the default. Settings → Design offers ten independent choices from the design proposal, stored per device/profile in local storage. Selecting Classic suspends the choices without removing them.
+- TV-style navigation docks at the right on wide windows. On mobile it stays touch-size at the bottom and labels are compact. The home spotlight reuses the latest existing watch checkpoint and cached artwork; no subscription data sent to new services.
+- Presentation only: subscription, playback, catalog data, download, favorites and history behavior stay intact. Typography/focus/palette span the app, while other switches apply to their matching views.
+- Installed update bootstraps have a 500,000 UTF-16 code-unit ceiling. Set `FLIX_TERSER` to the Terser 5.46.0 CLI path before running `tools/bundle.py` / `tools/package-desktop.py`; the script rejects oversized payloads. Use the same Hls.js asset and license bundled in the prior desktop release.
+- Verify with `tests/design-lg.cjs`, `tests/design-devices.cjs` and `tests/live-category-order.cjs`. The browser TV-style and simulated phone tests do not replace a physical LG or phone check.

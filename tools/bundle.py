@@ -3,6 +3,8 @@ from pathlib import Path
 import base64
 import hashlib
 import json
+import os
+import subprocess
 import re
 import shutil
 import sys
@@ -26,6 +28,11 @@ markup = markup.replace('data-sound="intro-sound.wav"', 'data-sound="wav64:' + b
 error_art = base64.b64encode((source / "playback-error.jpg").read_bytes()).decode()
 markup = markup.replace('data-src="playback-error.jpg"', f'data-src="data:image/jpeg;base64,{error_art}"')
 code = "\n".join((source / name).read_text() for name in ("provider.js", "app.js"))
+# A new payload must still fit the *installed* LG/desktop bootstrap (500k UTF-16 units).
+# Package a minified payload; keep website and repository source readable.
+terser = os.environ.get("FLIX_TERSER")
+if terser:
+    code = subprocess.run(["node", terser, "--ecma", "2020", "--compress", "passes=2", "--mangle"], input=code, text=True, capture_output=True, check=True).stdout
 appinfo = json.loads((source / "appinfo.json").read_text())
 version = appinfo["version"]
 payload = {"schema": 1, "version": version, "markup": markup, "styles": styles, "code": code}
@@ -47,6 +54,8 @@ for name in ("Cairo-OFL.txt", "Almarai-OFL.txt"):
     shutil.copy2(source / "fonts" / name, out / name)
 release = root / "releases"
 release.mkdir(exist_ok=True)
+if len(wire.encode("utf-16-le")) // 2 > 500000:
+    raise SystemExit("UI update exceeds installed bootstrap limit; set FLIX_TERSER to terser 5.46.0 /bin/terser")
 raw = wire.encode()
 (release / f"ui-{version}.json").write_bytes(raw)
 (release / "latest.json").write_text(json.dumps({"schema": 1, "version": version, "sha256": hashlib.sha256(raw).hexdigest()}, indent=2) + "\n")

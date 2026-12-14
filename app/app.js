@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.35";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.38";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -10,6 +10,7 @@ const localFile=location.protocol==="file:",desktopMode=localFile&&document.docu
 let desktopDownload=null;
 document.body.classList.toggle("tv-package",packaged);
 document.body.classList.toggle("desktop-flix",desktopMode);
+const customDesignEnabled=true;
 const mobileMode=!localFile&&/android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent)&&!/web[o0]s|netcast|smart[- ]?tv|tizen|hbbtv/i.test(navigator.userAgent);
 document.body.classList.toggle("mobile-flix",mobileMode);
 if(mobileMode)by("home-description").textContent="قنواتك، مسلسلاتك وأفلامك بمكان واحد.";
@@ -225,6 +226,7 @@ function resumeEntries(){
 function paintResumeShelf(){
  const entries=resumeEntries();
  resumeToggle.hidden=!entries.length;
+ if(customDesignEnabled&&by("design-hero").getAttribute("data-active")==="yes")renderDesignHero();
 }
 function openResumePanel(){
  if(!resumeEntries().length||!resumePanel.hidden)return;
@@ -657,6 +659,7 @@ function focus(el){
  el.focus({preventScroll:true});
  if(el!==document.activeElement)return false;
  const groups=by("category-options"),side=by("live-group-options"),scroller=channels.contains(el)?channels:groups.contains(el)?groups:side.contains(el)?side:resumeItems.contains(el)?resumeItems:null;
+ if(customDesignEnabled&&el.closest("#design-options"))el.scrollIntoView({block:"nearest"});
  if(!scroller)return true;
  const r=el.getBoundingClientRect(),box=scroller.getBoundingClientRect();
  if(r.bottom>box.bottom-3)scroller.scrollTop+=r.bottom-box.bottom+4;
@@ -681,6 +684,8 @@ function destroyDesktopStream(){
 const playbackError=by("playback-error"), playbackErrorArt=by("playback-error-art");
 let failedPlayback=null;
 function sizePlaybackError(){
+ const frame=by("playback-error-frame");
+ if(document.documentElement.classList.contains("fx-states")){frame.style.width="";frame.style.height="";return}
  if(playbackError.hidden||playbackErrorArt.hidden)return;
  const width=Math.min(playbackError.clientWidth,playbackError.clientHeight*1672/941);
  by("playback-error-frame").style.width=width+"px";
@@ -1545,10 +1550,11 @@ function appendCards(items,end){
    name.textContent=label.title;g.textContent=label.detail;g.hidden=!label.detail;
   }
   if(posters){
+   if(customDesignEnabled){g.classList.add("design-card-category");const year=vodYear(item);if(year){const row=document.createElement("small");row.className="design-card-year";row.textContent=year;d.append(row)}}
    const art=document.createElement("span"),img=document.createElement("img"),mark=document.createElement("span");
    art.className="poster-art";img.alt="";img.hidden=true;img.dataset.poster=item.poster||"";
    mark.className="poster-glyph";mark.setAttribute("aria-hidden","true");mark.textContent=item.kind==="movie"?"◇":"▤";
-   art.append(mark,img);b.append(art,d);if(item.poster)deferred.push([img,art,item.poster]);
+   art.append(mark,img);b.append(art,d);b.setAttribute("aria-label",name.textContent);if(item.poster)deferred.push([img,art,item.poster]);
   }else {
    if(item.kind==="live"){
     const logo=document.createElement("span"),fallback=document.createElement("span");
@@ -1606,7 +1612,7 @@ function toggleStar(){
 function showHUD(){
  if(!document.body.classList.contains("theater"))return;
  document.body.classList.remove("hud-quiet");clearTimeout(hudTimer);
- hudTimer=setTimeout(()=>document.body.classList.add("hud-quiet"),3200);
+ hudTimer=setTimeout(()=>document.body.classList.add("hud-quiet"),customDesignEnabled&&designOn("player")?2700:3200);
 }
 function theater(enabled,requestNative=true){
  const entering=enabled&&!document.body.classList.contains("theater");
@@ -1621,7 +1627,7 @@ function theater(enabled,requestNative=true){
  if(enabled){if(!by("play").disabled)focus(by("play"));showHUD()}
 }
 function showLibrary(){document.body.classList.remove("on-home");by("home-screen").hidden=true;by("library-layout").hidden=false}
-function goHome(){closeResumePage(false);playTheaterOrigin=null;cancelRoute();clearTimeout(searchTimer);searchTimer=0;episodeReturn=null;resumeIntent++;categoryTrail.clear();liveFilterResults=false;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;document.body.classList.add("on-home");paintResumeShelf();focus(by("home-screen").querySelector("button"))}
+function goHome(){closeResumePage(false);playTheaterOrigin=null;cancelRoute();clearTimeout(searchTimer);searchTimer=0;episodeReturn=null;resumeIntent++;categoryTrail.clear();liveFilterResults=false;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;document.body.classList.add("on-home");paintResumeShelf();focus(customDesignEnabled&&designOn("hero")?(!by("design-hero-resume").hidden?by("design-hero-resume"):by("home-cards").querySelector("button")):by("home-screen").querySelector("button"))}
 function browse(){if(panel.open)closeSources();showLibrary();theater(false);focus(channels.querySelector('[aria-current=true]')||channels.querySelector("button")||by("settings"))}
 function libraryRender(){
  clearTimeout(searchTimer);searchTimer=0;viewCache=null;by("search").value="";by("groups").value="";page=0;favoritesOnly=false;groups();list();
@@ -1900,7 +1906,9 @@ by("spot-more").onclick=async()=>{
  by("synopsis-source-link").removeAttribute("href");
  for(const field of ["director","cast"])by("synopsis-"+field).hidden=true;
  if(!d.open)d.showModal();focus(by("synopsis-close"));
+ if(customDesignEnabled&&designOn("details"))paintDesignSynopsis(spotInfo(item));
  const info=await loadSynopsis(item,job.signal);if(!d.open||synopsisJob!==job||job.signal.aborted)return;
+ if(customDesignEnabled&&designOn("details"))paintDesignSynopsis(info);
  p.textContent=info.plot||"ما لقينا نبذة موثوقة مطابقة لهذا العنوان.";
  if(info.sourceURL){
   p.lang=info.sourceLang;
@@ -2132,6 +2140,7 @@ function backOne(){
  }
  if(closeSynopsis())return true;
  if(by("update-dialog").open){by("update-dialog").close();return true}
+ if(by("design-dialog").open){by("design-dialog").close();return true}
  if(by("settings-dialog").open){by("settings-dialog").close();return true}
  if(panel.open){closeSources();return true}
  if(libraryRequest){cancelRoute();return true}
@@ -2186,10 +2195,14 @@ document.addEventListener("keydown",e=>{
  const surface=by("video-surface"),seek=by("seek"),control=document.activeElement;
  if(activate&&(control===surface||control===by("wide"))&&!control.hidden){e.preventDefault();if(!e.repeat)control.click();return}
  // OK toggles playback on the timeline; the native range still handles left/right seeking.
- if(activate&&control===seek&&!by("seekbar").hidden){
+ if(activate&&control===seek&&!(quiet&&customDesignEnabled&&designOn("player"))&&!by("seekbar").hidden){
   e.preventDefault();if(!e.repeat)by("play").click();return;
  }
- if(quiet&&activate){e.preventDefault();return}
+ if(quiet&&activate){
+  e.preventDefault();
+  if(customDesignEnabled&&designOn("player")&&!by("play").disabled)focus(by("play"));
+  return;
+ }
  const hot=colored[e.key]||colored[e.keyCode];
  if(hot){e.preventDefault();if(!e.repeat)hot();return}
  if(e.key==="Escape"||e.key==="BrowserBack"||e.keyCode===461){
@@ -2539,6 +2552,109 @@ else{
  document.addEventListener("keydown",handleIntroKey,true);
 }
 
+// Visual preferences are device-local and independent of credentials, provider and playback.
+const designKey="mawja:design:v1", designChoices=[
+ ["hero","افتتاحية سينمائية","الرئيسية · كمل المشاهدة بمشهد عريض"],
+ ["nav","شريط مختصر","تنقل ثابت بالايقونات، والاسم بيظهر عند تحديده"],
+ ["focus","تحديد واضح للريموت","اطار تركواز بارز من بعيد من دون قفز البطاقات"],
+ ["catalog","تصميم حسب نوع المحتوى","صفوف للقنوات ورفوف بوسترات للافلام والمسلسلات"],
+ ["posters","بوسترات بدون زحمة","اسم العنوان وسنته عند تحديده، وقالب موحد عند غياب الصورة"],
+ ["details","تفاصيل سينمائية","صورة عريضة وعنوان واضح وتدرج بيحافظ على قراءة النص"],
+ ["player","مشغل هادي","شريط سفلي خفيف بيختفي وبيظهر مع الريموت"],
+ ["palette","فحمي وتركواز","خلفيات مطفية ولمسة لون للتركيز والازرار المهمة"],
+ ["type","خط من بعيد","احجام وهوامش مناسبة للمشاهدة من الكنباية"],
+ ["states","تحميل وخطأ بلا زحمة","مكان العناصر بيضل ثابت، ورسالة اعادة المحاولة اصغر"]
+];
+function readDesign(){
+ try{
+  const x=JSON.parse(localStorage.getItem(designKey)||"null");
+  return {classic:x?.classic!==false,options:Object.fromEntries(designChoices.map(([key])=>[key,x?.options?.[key]===true]))};
+ }catch{return {classic:true,options:{}}}
+}
+let design=customDesignEnabled?readDesign():{classic:true,options:{}};
+let heroKey="",heroArtGeneration=0;
+function designOn(key){return !design.classic&&design.options[key]===true}
+function renderDesignHero(force=false){
+ const hero=by("design-hero"),im=by("design-hero-art");
+ const on=designOn("hero");
+ hero.hidden=!on;
+ hero.setAttribute("data-active",on?"yes":"no");
+ if(!on){heroArtGeneration++;heroKey="";setCover(im,"");return}
+ const entry=Object.values(watchHistory).filter(x=>x?.item&&!x.dismissed&&(!x.finished||x.next)).sort((a,b)=>b.updated-a.updated)[0];
+ by("design-hero-kicker").textContent=entry?"كمل المشاهدة":"BASEL FLIX";
+ by("design-hero-title").textContent=entry?arabicTitle(entry.series?.name||entry.item.name):"ليلة سينما";
+ by("design-hero-detail").textContent=entry?(entry.finished?"الحلقة التالية جاهزة":"تابع من "+stamp(Number(entry.position)||0)):"القنوات والافلام والمسلسلات بمكان واحد.";
+ const button=by("design-hero-resume");
+ button.hidden=!entry||!config;
+ button.onclick=entry?()=>{void resumeFrom(entry)}:null;
+ const target=entry&&(entry.series||entry.item),owner=config;
+ const scope=target?.kind==="movie"?"movies":"series",key=target&&owner?itemKey(target):"";
+ if(!force&&key===heroKey)return;
+ heroKey=key;setCover(im,"");
+ const generation=++heroArtGeneration;
+ if(!target||!owner)return;
+ const existing=catalogues[scope]?.find(x=>itemKey(x)===key);
+ if(existing?.poster){setCover(im,spotInfo(existing).backdrop||existing.poster);return}
+ if(owner.remember)void readCatalog(owner,scope).then(items=>{
+  if(generation!==heroArtGeneration||config!==owner||!designOn("hero"))return;
+  const match=Array.isArray(items)&&items.find(x=>itemKey(x)===key);
+  if(match?.poster)setCover(im,spotInfo(match).backdrop||match.poster);
+ }).catch(()=>{});
+}
+function paintDesignSynopsis(info){
+ const box=by("design-synopsis-art"),im=by("design-synopsis-image");
+ box.hidden=false;
+ setCover(im,info?.backdrop||info?.poster||"");
+}
+function applyDesign(save=false){
+ const html=document.documentElement, feedback=by("design-feedback");
+ if(save){
+  try{localStorage.setItem(designKey,JSON.stringify(design));feedback.textContent="انحفظت الاختيارات."}
+  catch{feedback.textContent="التغييرات شغالة هلأ، بس الجهاز ما سمح يحفظها."}
+ }
+ html.dataset.flixDesign=design.classic?"classic":"custom";
+ for(const [key] of designChoices)html.classList.toggle("fx-"+key,designOn(key));
+ by("design-settings-btn").textContent="التصميم · "+(design.classic?"Classic":"اختياراتي");
+ by("design-classic").setAttribute("aria-pressed",String(design.classic));
+ by("design-custom").setAttribute("aria-pressed",String(!design.classic));
+ for(const el of by("design-options").querySelectorAll("[role=switch]")){
+  const on=design.options[el.dataset.option]===true;
+  el.setAttribute("aria-checked",String(on));
+  el.querySelector(".design-switch-word").textContent=on?"شغال":"مطفى";
+ }
+ renderDesignHero();sizePlaybackError();
+ if(!designOn("details")){by("design-synopsis-art").hidden=true;setCover(by("design-synopsis-image"),"")}
+}
+function initDesign(){
+ if(!customDesignEnabled)return;
+ const dialog=by("design-dialog"),gear=by("design-settings-btn");
+ gear.hidden=false;
+ for(const [key,name,desc] of designChoices){
+  const row=document.createElement("button"),copy=document.createElement("span"),title=document.createElement("strong"),note=document.createElement("small"),state=document.createElement("span");
+  row.type="button";row.dataset.option=key;row.setAttribute("role","switch");row.setAttribute("aria-label",name);
+  title.textContent=name;note.textContent=desc;copy.append(title,note);
+  state.className="design-switch-word";state.setAttribute("aria-hidden","true");row.append(copy,state);
+  row.onclick=()=>{design.options[key]=!design.options[key];design.classic=false;applyDesign(true)};
+  by("design-options").append(row);
+ }
+ by("design-classic").onclick=()=>{design.classic=true;applyDesign(true)};
+ by("design-custom").onclick=()=>{design.classic=false;applyDesign(true)};
+ const close=()=>dialog.close();
+ by("design-close").onclick=close;
+ gear.onclick=()=>{
+  by("design-feedback").textContent="";
+  settingsPanel.close();
+  if(!dialog.open)dialog.showModal();
+  focus(by(design.classic?"design-classic":"design-custom"));
+ };
+ dialog.addEventListener("close",()=>{
+  if(!settingsPanel.open)settingsPanel.showModal();
+  focus(gear);
+ });
+ settingsPanel.addEventListener("close",()=>{if(dialog.open)focus(by(design.classic?"design-classic":"design-custom"))});
+ applyDesign();
+}
+
 document.title="Basel Flix";initTvFields();
 const remembered=read();
 if(remembered?.config?.remember){
@@ -2556,7 +2672,7 @@ if(remembered?.config?.remember){
   lastLive=remembered.last?oldKey(remembered.last):null;loadWatchHistory();
  }catch{config=null}
 }
-renderAccountState();goHome();
+renderAccountState();initDesign();goHome();
 syncBackGuard();
 window.MawjaAppReady=true;
 })();
