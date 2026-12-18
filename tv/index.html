@@ -1,0 +1,15 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Basel Flix | Google TV</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#121019;color:#fff6f4;font:18px system-ui}main{width:min(90%,36rem);box-sizing:border-box;padding:2rem;background:#201824;border:1px solid #52313d;border-radius:24px}h1{font-size:2.6rem;margin:.4em 0;color:#ff6577}button,a{display:inline-block;border:0;border-radius:12px;padding:.85em 1.25em;background:#fa5269;color:#160c14;font:700 1em system-ui;text-decoration:none}button:focus-visible,a:focus-visible{outline:3px solid white;outline-offset:4px}p{line-height:1.7}small{color:#d4bdc5}</style></head><body><main><small dir="ltr">GOOGLE TV · 1.4.39</small><h1>Basel Flix</h1><p>نزّل التحديث وثبّته فوق النسخة الحالية. لا تحذف التطبيق القديم حتى يظل حسابك محفوظ.</p><button id="get">تنزيل APK</button><a id="ready" hidden dir="rtl" style="display:none">احفظ الملف</a><p id="status" role="status"></p><small>حوالي 42 ميغابايت · ملف موقّع · بدون بيانات اشتراك</small><noscript><p>افتح الرابط بمتصفح يدعم JavaScript لتنزيل الملف.</p></noscript></main><script>
+const button=document.getElementById("get"),ready=document.getElementById("ready"),status=document.getElementById("status");
+const total=43481922,chunk=737280,count=Math.ceil(total/chunk),sha="3ef6f3d1dd021fed554408bfd3e7db25eb1b66141c196c085f247c52a007b664";
+let pending=false;
+button.onclick=async()=>{
+ if(pending)return;pending=true;button.disabled=true;ready.style.display="none";status.textContent="جار تجهيز ملف التحديث…";
+ try{
+  const b=new Uint8Array(total);let i=0,done=0;
+  await Promise.all(Array.from({length:5},async()=>{while(i<count){const n=i++;const r=await fetch("parts/"+String(n).padStart(2,"0")+".bin");if(!r.ok)throw Error();const part=new Uint8Array(await r.arrayBuffer());if(part.length!==Math.min(chunk,total-n*chunk))throw Error();b.set(part,n*chunk);status.textContent="جار التنزيل: "+Math.round(++done/count*100)+"٪";}}));
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",b)),n=>n.toString(16).padStart(2,"0")).join("");if(digest!==sha)throw Error();
+  ready.href=URL.createObjectURL(new Blob([b],{type:"application/vnd.android.package-archive"}));
+  ready.download="Basel-Flix-Google-TV-1.4.39.apk";ready.hidden=false;ready.style.display="inline-block";ready.focus();ready.click();status.textContent="الملف جاهز. إذا ما بدأ التنزيل، اضغط «احفظ الملف».";
+ }catch{status.textContent="التنزيل ما اكتمل. جرّب مرة ثانية من متصفح Chrome."}finally{pending=false;button.disabled=false}
+};
+</script></body></html>
