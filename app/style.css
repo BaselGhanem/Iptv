@@ -738,3 +738,19 @@ body.mobile-flix #design-options small{font-size:11px}
   repeating-linear-gradient(122deg,transparent 0,transparent 42px,#86d2b808 43px,transparent 44px,transparent 70px),
   linear-gradient(120deg,#203d3d,#141f28 51%,#10151b);
 }
+
+/* A single TV timeline: left is earlier, right is later, even in Arabic. */
+.tv-timeline body.theater .player .transport{left:5vw;right:5vw;bottom:4vh;border:1px solid #b2dacf47;border-radius:1em;background:linear-gradient(120deg,#17252beF,#10191df5);box-shadow:0 .75em 2.6em #0009;padding:.72em 1.04em}
+.tv-timeline body.theater.hud-quiet .player .transport{pointer-events:none}
+.tv-timeline .player .transport .seekbar{position:relative;direction:ltr;border:0;min-height:2.25em;gap:.68em;color:#e8f9f5;font-weight:750;font-variant-numeric:tabular-nums;padding:.4em 0;font-size:.88em}
+.tv-timeline .seekbar #length{color:#adbfca}
+.tv-timeline .player .seekbar #seek{direction:ltr;appearance:none;-webkit-appearance:none;border:0;border-radius:2em;min-height:0;height:.28em;background:linear-gradient(90deg,#8cf0d4 var(--seek-pos,0%),#56716d76 var(--seek-pos,0%));outline-offset:.32em;box-shadow:none}
+.tv-timeline .seekbar #seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:.84em;height:.84em;border:.12em solid #d7fff2;border-radius:50%;background:#8cf0d4;box-shadow:0 0 .68em #8cf0d45a}
+.tv-timeline .seekbar #seek:focus{outline:.09em solid #8cf0d4}
+.tv-timeline #seek-preview{position:absolute;right:0;bottom:100%;background:#b2ffea;color:#102620;border-radius:.55em;padding:.22em .58em;pointer-events:none}
+.tv-timeline .player .transport #play{background:#8cf0d4;color:#102620;font-weight:800}
+.tv-timeline .player .transport #skip-intro{color:#a6ffea;border-color:#8cf0d470}
+#player-menu-items{display:grid;gap:.45em;margin-block:.7em;max-height:55vh;overflow:auto}
+#player-menu-items button[aria-pressed="true"]{border-color:#8cf0d4;color:#a6ffea}
+.tv-timeline body.theater .player .transport .seekbar{font-size:1.02em}
+.tv-timeline body.theater .player .transport .controls button{min-height:2.25em}

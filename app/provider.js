@@ -131,6 +131,15 @@ async function library(config,section,signal){
  }
  return out;
 }
+// Intro offsets are accepted only when explicitly labelled in seconds by the provider.
+function introBounds(x){
+ const segment=x?.intro??x?.info?.intro;
+ const start=segment?.start_seconds??x?.intro_start_seconds??x?.info?.intro_start_seconds;
+ const end=segment?.end_seconds??x?.intro_end_seconds??x?.info?.intro_end_seconds;
+ if(start==null||end==null||!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(String(start))||!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(String(end)))return null;
+ const a=Number(start),b=Number(end);
+ return Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>a?{start:a,end:b}:null;
+}
 async function episodes(config,series,signal){
  const base=serverURL(config.server,config.allowHttp),{user,pass}=config;
  if(!idOf(series.id))throw Error("رقم المسلسل غير مدعوم.");
@@ -144,7 +153,7 @@ async function episodes(config,series,signal){
    const id=idOf(x?.id??x?.stream_id);
    if(!id||seen.has(id))continue;seen.add(id);
    const s=Math.max(0,Number(x.season??season)||0),n=Math.max(0,Number(x.episode_num)||0);
-   out.push({id,kind:"episode",ext:extension(x.container_extension),name:String(x.title||("الحلقة "+(n||out.length+1))).slice(0,130),group:s?"الموسم "+s:"الحلقات",season:s,episode:n,...presentation(x.info||{},base,config.allowHttp)});
+   out.push({id,kind:"episode",ext:extension(x.container_extension),name:String(x.title||("الحلقة "+(n||out.length+1))).slice(0,130),group:s?"الموسم "+s:"الحلقات",season:s,episode:n,intro:introBounds(x),...presentation(x.info||{},base,config.allowHttp)});
    if(out.length>=4000)break;
   }
   if(out.length>=4000)break;

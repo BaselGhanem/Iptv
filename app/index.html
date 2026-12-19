@@ -83,13 +83,16 @@
   </div>
   <div class="transport" id="transport">
    <div class="now"><div><span class="eyebrow" id="track-group">المشغّل</span><span id="zap-hint" aria-hidden="true" hidden>↑ السابقة · ↓ التالية</span><h2 id="track">اختار قناة</h2></div></div>
-   <div id="seekbar" class="seekbar" hidden><span id="played" dir="ltr">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع الفيديو. اضغط موافق للتشغيل أو الإيقاف المؤقت"><span id="length" dir="ltr">–:––</span></div>
+   <div id="seekbar" class="seekbar" hidden><span id="played" dir="ltr">0:00</span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="موضع الفيديو. اضغط موافق للتشغيل أو الإيقاف المؤقت"><span id="length" dir="ltr">–:––</span><output id="seek-preview" hidden dir="ltr"></output></div>
    <div class="controls">
     <button id="play" aria-label="تشغيل" disabled>▶</button>
     <button id="video-download" type="button" hidden>تنزيل الفيلم</button>
     <button id="desktop-pip" type="button" aria-label="صورة داخل صورة" aria-pressed="false" title="صورة داخل صورة" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 12h6v4h-6z"/></svg></button>
     <button id="episode-prev" type="button" aria-label="الحلقة السابقة" title="الحلقة السابقة" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12M6 6l10 6-10 6z"/></svg><span>السابقة</span></button>
     <button id="episode-next" type="button" aria-label="الحلقة التالية" title="الحلقة التالية" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12m12-12-10 6 10 6z"/></svg><span>التالية</span></button>
+    <button id="skip-intro" type="button" hidden>تخطي المقدمة</button>
+    <button id="playback-tracks" type="button" hidden>الصوت والترجمة</button>
+    <button id="playback-options" type="button" aria-label="خيارات التشغيل" hidden>خيارات</button>
     <button id="restart" type="button" aria-label="البدء من البداية" title="البدء من البداية" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v5h5m-5 0a8 8 0 1 1 2.4 4.2"/></svg><span>من البداية</span></button>
     <button id="star" aria-label="إضافة للمفضلة" aria-pressed="false" disabled>☆</button>
    </div>
@@ -105,6 +108,11 @@
  <p id="resume-feedback" role="status" hidden></p>
  <div id="resume-items"></div>
 </section>
+<dialog id="player-menu" aria-labelledby="player-menu-title">
+ <h2 id="player-menu-title">خيارات التشغيل</h2>
+ <div id="player-menu-items"></div>
+ <button id="player-menu-close" type="button">رجوع</button>
+</dialog>
 <dialog id="mobile-install-help" aria-labelledby="install-help-title">
  <header class="modal-head"><h2 id="install-help-title">تثبيت Basel Flix</h2><button id="install-help-close" type="button">إغلاق</button></header>
  <p id="install-help-text"></p>
@@ -165,7 +173,7 @@
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.38</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.40</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>
