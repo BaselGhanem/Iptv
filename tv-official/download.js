@@ -12,7 +12,8 @@ button.onclick=async()=>{
  if(objectURL){URL.revokeObjectURL(objectURL);objectURL=null}
  try{
   const m=await (await load("latest.json")).json(), out=new Uint8Array(m.size),parts=[];
-  const patch=new Uint8Array(await (await load("patch.bin")).arrayBuffer());
+  if(!/^\d+\.\d+\.\d+$/.test(m.version))throw new Error("version");
+  const patch=new Uint8Array(await (await load("patch-"+m.version+".bin")).arrayBuffer());
   if(patch.length!==m.patchSize)throw new Error("patch size");
   const count=Math.ceil(m.baseBytes/m.baseChunk),needed=new Set();
   for(const [type,off,len] of m.ops)if(type===0)
@@ -39,7 +40,7 @@ button.onclick=async()=>{
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",out)),n=>n.toString(16).padStart(2,"0")).join("");
   if(dest!==m.size||digest!==m.sha256)throw new Error("integrity");
   objectURL=URL.createObjectURL(new Blob([out],{type:"application/vnd.android.package-archive"}));
-  save.href=objectURL;save.download="Basel-Flix-Xiaomi-TV-1.4.44.apk";save.hidden=false;save.focus();save.click();
+  save.href=objectURL;save.download="Basel-Flix-Xiaomi-TV-1.4.45.apk";save.hidden=false;save.focus();save.click();
   status.textContent="الملف جاهز. إذا ما بدأ التنزيل تلقائيا اضغط حفظ APK.";
  }catch{status.textContent="ما اكتمل تنزيل الملف. جرّب مرة ثانية من Chrome."}
  finally{button.disabled=false}
