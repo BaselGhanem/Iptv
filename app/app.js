@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.41";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.42";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -563,6 +563,25 @@ async function downloadDesktopVideo(item){
  }
 }
 
+let episodeArtRequest=null;
+function paintEpisodeArt(img,urls){
+ const choices=[...new Set(urls.filter(Boolean))];
+ const key=JSON.stringify(choices);
+ if(episodeArtRequest?.key===key)return;
+ const request={key};episodeArtRequest=request;
+ img.hidden=true;img.removeAttribute("src");img.dataset.art="";
+ void (async()=>{
+  for(const url of choices){
+   const source=await requestCover(url);
+   if(episodeArtRequest!==request)return;
+   if(!source)continue;
+   const probe=new Image();probe.src=source;
+   try{if(probe.decode)await probe.decode();else await new Promise((ok,no)=>{if(probe.complete){probe.naturalWidth?ok():no();return}probe.onload=ok;probe.onerror=no;})}catch{continue}
+   if(episodeArtRequest!==request)return;
+   img.src=source;img.hidden=false;return;
+  }
+ })();
+}
 function paintSpot(item,loading=false){
  const slot=by("spotlight"),active=inVOD()&&!current;
  slot.hidden=!active;document.body.classList.toggle("show-spot",active);
@@ -575,7 +594,12 @@ function paintSpot(item,loading=false){
  by("spot-plot").textContent=info.plot||(item?(loading?"جاري جلب النبذة…":(item.kind==="movie"||item.kind==="series"?"افتح التفاصيل لعرض النبذة أو البحث عنها.":"ما في نبذة للحلقة.")):"اختار عنوان من المكتبة لمعاينته.");
  paintDownload("spot-download",item);
  by("spot-actions").hidden=!item;by("spot-more").hidden=!(info.plot||info.cast||info.director||item?.kind==="movie"||item?.kind==="series");
- setCover(by("spot-img"),info.backdrop||spotInfo(seriesItem).backdrop||seriesItem?.poster||info.poster||"");
+ const img=by("spot-img"),parent=spotInfo(seriesItem);
+ if(item?.kind==="episode")paintEpisodeArt(img,[info.poster,info.seriesPoster,parent.poster,info.seriesBackdrop,parent.backdrop,info.backdrop]);
+ else{
+  if(episodeArtRequest){episodeArtRequest=null;img.removeAttribute("src");img.dataset.art="";}
+  setCover(img,info.backdrop||info.poster||"");
+ }
  if(item){
   by("spot-open").textContent=item.kind==="series"?"عرض الحلقات ‹":"▶ تشغيل";
   const marked=fav.has(itemKey(item));

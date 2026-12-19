@@ -144,6 +144,7 @@ async function episodes(config,series,signal){
  const base=serverURL(config.server,config.allowHttp),{user,pass}=config;
  if(!idOf(series.id))throw Error("رقم المسلسل غير مدعوم.");
  const info=await readJSON(endpoint(base,user,pass,"get_series_info",{series_id:series.id}),signal);
+ const seriesArt=presentation(info?.info||{},base,config.allowHttp);
  const rows=info?.episodes;
  const parts=Array.isArray(rows)?[["",rows]]:rows&&typeof rows==="object"?Object.entries(rows):[];
  const out=[],seen=new Set();
@@ -153,7 +154,7 @@ async function episodes(config,series,signal){
    const id=idOf(x?.id??x?.stream_id);
    if(!id||seen.has(id))continue;seen.add(id);
    const s=Math.max(0,Number(x.season??season)||0),n=Math.max(0,Number(x.episode_num)||0);
-   out.push({id,kind:"episode",ext:extension(x.container_extension),name:String(x.title||("الحلقة "+(n||out.length+1))).slice(0,130),group:s?"الموسم "+s:"الحلقات",season:s,episode:n,intro:introBounds(x),...presentation(x.info||{},base,config.allowHttp)});
+   out.push({id,kind:"episode",ext:extension(x.container_extension),name:String(x.title||("الحلقة "+(n||out.length+1))).slice(0,130),group:s?"الموسم "+s:"الحلقات",season:s,episode:n,intro:introBounds(x),seriesPoster:seriesArt.poster,seriesBackdrop:seriesArt.backdrop,...presentation(x.info||{},base,config.allowHttp)});
    if(out.length>=4000)break;
   }
   if(out.length>=4000)break;

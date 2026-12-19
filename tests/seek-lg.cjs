@@ -9,12 +9,15 @@ const media=readFileSync(process.env.FLIX_FIXTURE);
  const page=await browser.newPage({viewport:{width:1280,height:720}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  const headers={'access-control-allow-origin':'*'};
+const poster=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X9dUAAAAASUVORK5CYII=','base64');
  await page.route('http{,s}://**/*',async r=>{
    const u=new URL(r.request().url());if(u.hostname==='raw.githubusercontent.com'&&process.env.FLIX_RELEASES){
      const name=u.pathname.split('/').at(-1);
-     if(name==='latest.json'||name==='ui-1.4.41.json')return r.fulfill({body:readFileSync(process.env.FLIX_RELEASES+'/'+name),contentType:'application/json',headers:{'access-control-allow-origin':'*'}});
+     if(name==='latest.json'||name==='ui-1.4.42.json')return r.fulfill({body:readFileSync(process.env.FLIX_RELEASES+'/'+name),contentType:'application/json',headers:{'access-control-allow-origin':'*'}});
    }
    if(u.hostname!=='tv.test')return r.abort();
+   if(u.pathname==='/parent.png')return r.fulfill({headers,body:poster,contentType:'image/png'});
+   if(u.pathname==='/broken.png')return r.fulfill({status:404,headers});
    if(u.pathname.endsWith('.webm')) {
      const m=(r.request().headers().range||'').match(/^bytes=(\d+)-(\d*)$/);
      const start=m?+m[1]:0,end=m&&m[2]?Math.min(+m[2],media.length-1):media.length-1;
@@ -23,8 +26,8 @@ const media=readFileSync(process.env.FLIX_FIXTURE);
    const action=u.searchParams.get('action'), json={
      get_series_categories:[{category_id:19,category_name:'اختبار'}],
      get_series:[{series_id:42,name:'Fixture Show',category_id:19}],
-     get_series_info:{info:{plot:'Fixture synopsis'},episodes:{1:[
-       {id:50,episode_num:1,title:'Episode A',container_extension:'webm',info:{intro:{start_seconds:0,end_seconds:23}}},
+     get_series_info:{info:{plot:'Fixture synopsis',cover:'https://tv.test/parent.png'},episodes:{1:[
+       {id:50,episode_num:1,title:'Episode A',container_extension:'webm',info:{movie_image:'https://tv.test/broken.png',intro:{start_seconds:0,end_seconds:23}}},
        {id:51,episode_num:2,title:'Episode B',container_extension:'webm',info:{intro:{start_seconds:28,end_seconds:2}}}
      ]}},
      get_vod_categories:[{category_id:19,category_name:'اختبار'}],
@@ -41,14 +44,16 @@ const media=readFileSync(process.env.FLIX_FIXTURE);
  await page.waitForFunction(()=>window.MawjaAppReady===true);
  await $('flix-intro').waitFor({state:'hidden'});
  if(process.env.FLIX_RELEASES){
-  assert.equal(await page.evaluate(()=>window.MawjaUpdates.version),'1.4.40');
+  assert.equal(await page.evaluate(()=>window.MawjaUpdates.version),'1.4.41');
   await $('updates').click();await $('update-apply').click();
-  await page.waitForFunction(()=>window.MawjaAppReady===true&&window.MawjaUpdates?.version==='1.4.41');
+  await page.waitForFunction(()=>window.MawjaAppReady===true&&window.MawjaUpdates?.version==='1.4.42');
   await $('flix-intro').waitFor({state:'hidden'});
  }
  await page.locator('.tile-series').click();
  await $('spot-open').click();
  await page.locator('#channels .channel').first().waitFor();
+ await $('spot-img').waitFor();
+ assert.ok((await $('spot-img').getAttribute('src')).startsWith('data:image/png;'));
  await $('spot-open').click();
  await $('seekbar').waitFor();
  assert.equal(await $('length').textContent(),'3:00');
