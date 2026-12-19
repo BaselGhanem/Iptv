@@ -90,9 +90,8 @@
     <button id="desktop-pip" type="button" aria-label="صورة داخل صورة" aria-pressed="false" title="صورة داخل صورة" hidden disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM12 12h6v4h-6z"/></svg></button>
     <button id="episode-prev" type="button" aria-label="الحلقة السابقة" title="الحلقة السابقة" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6v12M6 6l10 6-10 6z"/></svg><span>السابقة</span></button>
     <button id="episode-next" type="button" aria-label="الحلقة التالية" title="الحلقة التالية" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6v12m12-12-10 6 10 6z"/></svg><span>التالية</span></button>
-    <button id="skip-intro" type="button" hidden>تخطي المقدمة</button>
-    <button id="playback-tracks" type="button" hidden>الصوت والترجمة</button>
-    <button id="playback-options" type="button" aria-label="خيارات التشغيل" hidden>خيارات</button>
+    <button id="skip-intro" type="button" aria-label="تخطي المقدمة" title="تخطي المقدمة" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m3 6 7 6-7 6zm7 0 7 6-7 6zm9 0v12"/></svg></button>
+    <button id="playback-tracks" type="button" aria-label="الصوت والترجمة" title="الصوت والترجمة" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M6 11h3m3 0h6m-12 4h6m3 0h3"/></svg></button>
     <button id="restart" type="button" aria-label="البدء من البداية" title="البدء من البداية" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v5h5m-5 0a8 8 0 1 1 2.4 4.2"/></svg><span>من البداية</span></button>
     <button id="star" aria-label="إضافة للمفضلة" aria-pressed="false" disabled>☆</button>
    </div>
@@ -109,7 +108,7 @@
  <div id="resume-items"></div>
 </section>
 <dialog id="player-menu" aria-labelledby="player-menu-title">
- <h2 id="player-menu-title">خيارات التشغيل</h2>
+ <h2 id="player-menu-title">الصوت والترجمة</h2>
  <div id="player-menu-items"></div>
  <button id="player-menu-close" type="button">رجوع</button>
 </dialog>
@@ -173,7 +172,7 @@
 </dialog>
 <dialog id="update-dialog" aria-labelledby="update-title">
  <div class="modal-head"><h2 id="update-title">تحديث Basel Flix</h2><button id="update-close" type="button">إغلاق</button></div>
- <p>النسخة المثبتة: <strong id="version">1.4.40</strong></p>
+ <p>النسخة المثبتة: <strong id="version">1.4.41</strong></p>
  <p id="update-status" role="status">جارٍ فحص أحدث نسخة…</p><button id="update-apply" type="button" class="bright" hidden>تحديث الآن</button>
  <a id="update-download" href="https://github.com/BaselGhanem/Iptv/tree/main/releases" target="_blank" rel="noopener noreferrer" hidden>ملف التحديث على GitHub</a>
 </dialog>

@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const by=id=>document.getElementById(id), video=by("video"), panel=by("source-dialog"), channels=by("channels"), api=window.MawjaProvider;
-const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.40";
+const storage="mawja:account:v1", pageSize=45, version=window.MawjaUpdates?.version||"1.4.41";
 const titles={live:"القنوات",movies:"الأفلام",series:"المسلسلات",episodes:"الحلقات"};
 const itemKey=item=>(item.kind||"live")+":"+item.id;
 const oldKey=value=>String(value).includes(":")?String(value):"live:"+String(value);
@@ -773,14 +773,14 @@ function paintPlayback(){
  const running=!!current&&!video.paused&&!video.ended;
  by("play").disabled=!current;
  by("play").textContent=running?"Ⅱ":"▶";
+ by("play").title=running?"إيقاف مؤقت":"تشغيل";
  by("play").setAttribute("aria-label",running?"إيقاف مؤقت":"تشغيل");
  const episodes=current?.kind==="episode"&&section==="episodes";
  for(const [id,delta] of [["episode-prev",-1],["episode-next",1]]){
   by(id).hidden=!episodes||(tvTimeline&&!neighborEpisode(delta));
   by(id).disabled=!episodes||!neighborEpisode(delta);
  }
- by("restart").hidden=tvTimeline||!watchable(current);
- by("playback-options").hidden=!tvTimeline||!watchable(current);
+ by("restart").hidden=!watchable(current);
  const isFav=!!current&&fav.has(itemKey(current));
  by("star").disabled=!current;
  by("star").setAttribute("aria-pressed",String(isFav));by("star").textContent=isFav?"★":"☆";
@@ -882,27 +882,23 @@ function paintSeek(){
  preview.hidden=previewPosition==null;
  if(!preview.hidden)preview.textContent=stamp(previewPosition)+" · OK";
 }
-function openPlayerMenu(type,owner){
+function openTrackMenu(owner){
  const dialog=by("player-menu"),items=by("player-menu-items");items.replaceChildren();
- by("player-menu-title").textContent=type==="tracks"?"الصوت والترجمة":"خيارات التشغيل";
  function row(label,action,selected){
   const b=document.createElement("button");b.type="button";b.textContent=label;
   if(typeof selected==="boolean")b.setAttribute("aria-pressed",String(selected));
   b.onclick=()=>{action();dialog.close()};items.append(b);
  }
- if(type==="tracks"){
-  const {audio,captions}=trackOptions();
-  if(audio.length>1)audio.forEach((t,i)=>row("الصوت · "+(t.label||t.language||i+1),()=>audio.forEach(a=>{a.enabled=a===t}),t.enabled));
-  if(captions.length){
-   row("الترجمة · ايقاف",()=>captions.forEach(t=>{t.mode="disabled"}),!captions.some(t=>t.mode==="showing"));
-   captions.forEach((t,i)=>row("الترجمة · "+(t.label||t.language||i+1),()=>captions.forEach(c=>{c.mode=c===t?"showing":"disabled"}),t.mode==="showing"));
-  }
- }else if(watchable(current))row("من البداية",()=>by("restart").click());
+ const {audio,captions}=trackOptions();
+ if(audio.length>1)audio.forEach((t,i)=>row("الصوت · "+(t.label||t.language||i+1),()=>audio.forEach(a=>{a.enabled=a===t}),t.enabled));
+ if(captions.length){
+  row("الترجمة · إيقاف",()=>captions.forEach(t=>{t.mode="disabled"}),!captions.some(t=>t.mode==="showing"));
+  captions.forEach((t,i)=>row("الترجمة · "+(t.label||t.language||i+1),()=>captions.forEach(c=>{c.mode=c===t?"showing":"disabled"}),t.mode==="showing"));
+ }
  if(!items.childElementCount)return;
  menuOwner=owner;dialog.showModal();showHUD();focus(items.firstElementChild);
 }
-by("playback-tracks").onclick=()=>openPlayerMenu("tracks",by("playback-tracks"));
-by("playback-options").onclick=()=>openPlayerMenu("options",by("playback-options"));
+by("playback-tracks").onclick=()=>openTrackMenu(by("playback-tracks"));
 by("player-menu-close").onclick=()=>by("player-menu").close();
 by("player-menu").addEventListener("close",()=>{showHUD();focus(menuOwner&&!menuOwner.hidden?menuOwner:by("play"));menuOwner=null});
 by("skip-intro").onclick=()=>{
@@ -1700,7 +1696,7 @@ function theater(enabled,requestNative=true){
  }
  if((desktopMode||mobileMode)&&!enabled&&document.fullscreenElement===document.documentElement)
   void document.exitFullscreen().catch(()=>{});
- if(enabled){if(!by("play").disabled)focus(by("play"));showHUD()}
+ if(enabled){if(tvTimeline&&!by("seekbar").hidden)focus(by("seek"));else if(!by("play").disabled)focus(by("play"));showHUD()}
 }
 function showLibrary(){document.body.classList.remove("on-home");by("home-screen").hidden=true;by("library-layout").hidden=false}
 function goHome(){closeResumePage(false);playTheaterOrigin=null;cancelRoute();clearTimeout(searchTimer);searchTimer=0;episodeReturn=null;resumeIntent++;categoryTrail.clear();liveFilterResults=false;saveProgress(true,video.ended);cancelDetails();if(libraryRequest){libraryRequest.abort();libraryRequest=null}theater(false);if(!video.paused)video.pause();by("library-layout").hidden=true;by("home-screen").hidden=false;document.body.classList.add("on-home");paintResumeShelf();focus(customDesignEnabled&&designOn("hero")?(!by("design-hero-resume").hidden?by("design-hero-resume"):by("home-cards").querySelector("button")):by("home-screen").querySelector("button"))}
@@ -2272,14 +2268,36 @@ document.addEventListener("keydown",e=>{
  const activate=isRemoteOK(e)||e.key===" ";
  const surface=by("video-surface"),seek=by("seek"),control=document.activeElement;
  const seekDir=dirs[e.key]||dirs[e.keyCode];
+ const transport=by("transport"),row=transport.querySelector(".controls"),onButton=row.contains(control);
+ if(tvTimeline&&by("player-menu").open&&seekDir){
+  const buttons=[...by("player-menu").querySelectorAll("button")].filter(canFocus);
+  const i=buttons.indexOf(control),step=(seekDir==="up"||seekDir==="left")?-1:1;
+  if(buttons.length){e.preventDefault();focus(buttons[Math.max(0,Math.min(buttons.length-1,i+step))]);return}
+ }
  if(tvTimeline&&!by("seekbar").hidden&&!document.querySelector("dialog[open]")){
   if(activate&&previewPosition!=null){
    e.preventDefault();if(!e.repeat){const t=previewPosition;cancelTimeline();setPosition(t);paintSeek();showHUD()}return;
   }
-  if((seekDir==="left"||seekDir==="right")&&(control===seek||quiet||control===surface||document.body.classList.contains("theater")&&control===by("play"))){
+  const full=document.body.classList.contains("theater");
+  if(seekDir==="down"&&(control===seek||full&&(quiet||!transport.contains(control)))){
+   e.preventDefault();cancelTimeline();paintSeek();
+   focus(by("play"));return;
+  }
+  if(seekDir==="up"&&(onButton||full&&(quiet||!transport.contains(control)))){
+   e.preventDefault();focus(seek);return;
+  }
+  if((seekDir==="left"||seekDir==="right")&&onButton){
+   e.preventDefault();
+   const buttons=[...row.querySelectorAll("button")].filter(canFocus).sort((a,b)=>{const x=a.getBoundingClientRect(),y=b.getBoundingClientRect();return Math.abs(x.top-y.top)>5?x.top-y.top:x.left-y.left});
+   const i=buttons.indexOf(control);
+   if(i>=0)focus(buttons[Math.max(0,Math.min(buttons.length-1,i+(seekDir==="right"?1:-1)))]);
+   return;
+  }
+  if((seekDir==="left"||seekDir==="right")&&(control===seek||quiet||control===surface||full&&!transport.contains(control))){
    e.preventDefault();stagedSeek(seekDir==="right"?1:-1,e.repeat);return;
   }
-  if(previewPosition!=null&&(seekDir==="up"||seekDir==="down")){cancelTimeline();paintSeek()}
+  if(activate&&onButton){e.preventDefault();if(!e.repeat)control.click();return}
+  if(previewPosition!=null&&seekDir==="up"){cancelTimeline();paintSeek();return}
  }
  if(activate&&(control===surface||control===by("wide"))&&!control.hidden){e.preventDefault();if(!e.repeat)control.click();return}
  // OK toggles playback on the timeline; the native range still handles left/right seeking.

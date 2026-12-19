@@ -12,7 +12,7 @@ const media=readFileSync(process.env.FLIX_FIXTURE);
  await page.route('http{,s}://**/*',async r=>{
    const u=new URL(r.request().url());if(u.hostname==='raw.githubusercontent.com'&&process.env.FLIX_RELEASES){
      const name=u.pathname.split('/').at(-1);
-     if(name==='latest.json'||name==='ui-1.4.40.json')return r.fulfill({body:readFileSync(process.env.FLIX_RELEASES+'/'+name),contentType:'application/json',headers:{'access-control-allow-origin':'*'}});
+     if(name==='latest.json'||name==='ui-1.4.41.json')return r.fulfill({body:readFileSync(process.env.FLIX_RELEASES+'/'+name),contentType:'application/json',headers:{'access-control-allow-origin':'*'}});
    }
    if(u.hostname!=='tv.test')return r.abort();
    if(u.pathname.endsWith('.webm')) {
@@ -41,9 +41,9 @@ const media=readFileSync(process.env.FLIX_FIXTURE);
  await page.waitForFunction(()=>window.MawjaAppReady===true);
  await $('flix-intro').waitFor({state:'hidden'});
  if(process.env.FLIX_RELEASES){
-  assert.equal(await page.evaluate(()=>window.MawjaUpdates.version),'1.4.38');
+  assert.equal(await page.evaluate(()=>window.MawjaUpdates.version),'1.4.40');
   await $('updates').click();await $('update-apply').click();
-  await page.waitForFunction(()=>window.MawjaAppReady===true&&window.MawjaUpdates?.version==='1.4.40');
+  await page.waitForFunction(()=>window.MawjaAppReady===true&&window.MawjaUpdates?.version==='1.4.41');
   await $('flix-intro').waitFor({state:'hidden'});
  }
  await page.locator('.tile-series').click();
@@ -70,8 +70,17 @@ const media=readFileSync(process.env.FLIX_FIXTURE);
  await page.keyboard.up('ArrowRight');
  assert.equal(await $('seek-preview').textContent(),'3:00 · OK');
  await page.keyboard.press('Escape');
- await $('playback-options').click();await $('player-menu').waitFor();
- await $('player-menu-items').getByRole('button',{name:'من البداية'}).click();
+ assert.equal(await $('playback-options').count(),0);
+ // Down moves from the timeline to play; physical left/right moves across actual visible icons.
+ const cursor=()=>page.evaluate(()=>document.activeElement.id);
+ await $('seek').focus();await page.keyboard.press('ArrowDown');assert.equal(await cursor(),'play');
+ await page.keyboard.press('ArrowLeft');assert.equal(await cursor(),'episode-next');
+ await page.keyboard.press('ArrowRight');assert.equal(await cursor(),'play');
+ await page.keyboard.press('ArrowUp');assert.equal(await cursor(),'seek');
+ await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowLeft');
+ await page.keyboard.press('ArrowLeft');
+ while((await cursor())!=='restart') {const last=await cursor();await page.keyboard.press('ArrowLeft');assert.notEqual(await cursor(),last);}
+ await page.keyboard.press('Enter');
  await $('seekbar').waitFor();
  await page.waitForFunction(()=>document.getElementById('video').readyState>=2&&document.getElementById('video').currentTime<3);
  await $('video').evaluate(v=>{v.addTextTrack('subtitles','العربية','ar')});
@@ -85,12 +94,19 @@ const media=readFileSync(process.env.FLIX_FIXTURE);
  await page.waitForFunction(()=>document.body.classList.contains("theater"));
  await page.keyboard.press('ArrowRight');
  await $('seek-preview').waitFor();
+ await page.keyboard.press('ArrowDown');assert.equal(await cursor(),'play');
+ const seen=new Set(['play']);
+ for(let i=0;i<6;i++){await page.keyboard.press('ArrowLeft');seen.add(await cursor())}
+ assert.ok(seen.has('episode-prev')&&seen.has('restart')&&seen.has('star')&&seen.has('playback-tracks'));
+ await page.keyboard.press('ArrowRight');assert.notEqual(await cursor(),'star');
+ await page.keyboard.press('ArrowUp');assert.equal(await cursor(),'seek');
+ await page.keyboard.press('ArrowLeft');await $('seek-preview').waitFor();
  if(process.env.FLIX_CAPTURE)await page.screenshot({path:process.env.FLIX_CAPTURE});
  await page.waitForFunction(()=>document.body.classList.contains("hud-quiet"));
  assert.equal(await $('seek-preview').isVisible(),false);
  await page.keyboard.press('ArrowLeft');await $('seek-preview').waitFor();
  await page.keyboard.press('Enter');await $('seek-preview').waitFor({state:'hidden'});
  assert.deepEqual(errors,[]);
- console.log('PASS LG fixture: seek preview/commit/cancel, 10s + accelerates, times, episode boundaries, opt-in subtitle, restart, provider-timestamp intro and invalid intro hidden.');
+ console.log('PASS LG fixture: remote-only toolbar navigation and direct restart, seek preview/commit/cancel, 10s + accelerates, times, episode boundaries, opt-in subtitle, restart, provider-timestamp intro and invalid intro hidden.');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

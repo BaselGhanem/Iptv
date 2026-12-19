@@ -754,3 +754,10 @@ body.mobile-flix #design-options small{font-size:11px}
 #player-menu-items button[aria-pressed="true"]{border-color:#8cf0d4;color:#a6ffea}
 .tv-timeline body.theater .player .transport .seekbar{font-size:1.02em}
 .tv-timeline body.theater .player .transport .controls button{min-height:2.25em}
+.tv-timeline .player .transport .controls{gap:.45em}
+.tv-timeline body.theater .player .transport .controls{flex-wrap:nowrap}
+.tv-timeline .player .transport .controls :is(#episode-prev,#episode-next,#restart) span{display:none}
+.tv-timeline .player .transport .controls button{min-width:2.65em;min-height:2.65em;padding:.4em}
+.tv-timeline .player .transport .controls svg{width:1.35em;height:1.35em}
+.tv-timeline .player .transport .controls button:focus{outline:2px solid #bdffe9;outline-offset:3px;background:#26443e;box-shadow:0 0 .8em #8cf0d445}
+.tv-timeline .player .transport .controls #play:focus{background:#b7ffe8;color:#0d251e}
